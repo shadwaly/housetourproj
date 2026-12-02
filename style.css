@@ -1,0 +1,57 @@
+/* style.css */
+/* Full-screen canvas with a warm cream background matching the luxury theme */
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;           /* no scrollbars around the canvas */
+  background: #e9dfcb;        /* same as scene.background in main.js */
+  font-family: Georgia, 'Times New Roman', serif;
+}
+
+canvas {
+  display: block;             /* removes the small gap under the canvas */
+}
+
+/* Title overlay in the top-left corner */
+#hud {
+  position: fixed;
+  top: 20px;
+  left: 24px;
+  z-index: 10;
+  color: #3a2a1a;             /* dark walnut */
+  pointer-events: none;       /* lets the mouse pass through to OrbitControls */
+  user-select: none;
+}
+
+#hud h1 {
+  margin: 0 0 4px;
+  font-size: 1.6rem;
+  font-weight: normal;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  padding-bottom: 6px;
+  border-bottom: 2px solid #c9a24b;   /* gold accent */
+  display: inline-block;
+}
+
+#hud p {
+  margin: 6px 0 0;
+  font-size: 0.85rem;
+  opacity: 0.75;
+
+/* Tooltip shown when hovering an interactive object */
+#tooltip {
+  position: fixed;
+  z-index: 20;
+  padding: 6px 12px;
+  background: rgba(43, 38, 34, 0.9);
+  color: #f3ead8;
+  border: 1px solid #c9a24b;
+  font-size: 0.8rem;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+}
