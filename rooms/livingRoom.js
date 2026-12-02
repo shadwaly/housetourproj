@@ -1,11 +1,14 @@
 // rooms/livingRoom.js
-// Living Room: TV console + interactive screen, 3-seater sofa, 2 armchairs,
-// glass-top coffee table, area rug, bookshelf, indoor plant, wall art & light switch.
+// Living Room: TV console + interactive video screen with remote UI controls,
+// 3-seater sofa, 2 armchairs, glass-top coffee table, area rug, bookshelf,
+// indoor plant, wall art & light switch.
 // Room local coords: x -3.3..3.3, z -3.7125..3.7125, opening on the EAST side (z ~ +0.71).
 import * as THREE from 'three';
 import { createRoomGroup, addMesh, addRoomLight, toggleLight } from './roomBase.js';
 import { getMaterials, COLORS } from '../js/materials.js';
 import { makeInteractive } from '../js/interaction.js';
+
+const TV_VIDEO_URL = new URL('../assets/tv_video.mp4', import.meta.url).href;
 
 function createLivingMaterials() {
   return {
@@ -13,9 +16,6 @@ function createLivingMaterials() {
     cushion: new THREE.MeshStandardMaterial({ color: 0x8c6d53, roughness: 0.8 }),
     darkWood: new THREE.MeshStandardMaterial({ color: COLORS.walnut, roughness: 0.45 }),
     screenOff: new THREE.MeshPhysicalMaterial({ color: 0x111317, roughness: 0.12, clearcoat: 1.0 }),
-    screenOn: new THREE.MeshStandardMaterial({
-      color: 0x1e3a5f, emissive: 0x3b82f6, emissiveIntensity: 0.9, roughness: 0.2,
-    }),
     plantPot: new THREE.MeshPhysicalMaterial({ color: 0xe8dfd1, roughness: 0.35, clearcoat: 0.4 }),
     foliage: new THREE.MeshStandardMaterial({ color: 0x3a5a40, roughness: 0.75 }),
     bookA: new THREE.MeshStandardMaterial({ color: 0x7f4f24, roughness: 0.7 }),
@@ -24,7 +24,189 @@ function createLivingMaterials() {
   };
 }
 
-// TV Stand & interactive TV on the solid north wall (z = -3.7125)
+// Builds a clean floating TV Remote HUD when the TV is powered on
+function createTvRemoteUI(video, onPowerOff) {
+  const existing = document.getElementById('tv-remote-hud');
+  if (existing) existing.remove();
+
+  const hud = document.createElement('div');
+  hud.id = 'tv-remote-hud';
+  Object.assign(hud.style, {
+    position: 'fixed',
+    bottom: '22px',
+    left: '50%',
+    transform: 'translateX(-50%)',
+    display: 'none',
+    alignItems: 'center',
+    gap: '10px',
+    padding: '10px 16px',
+    background: 'rgba(17, 19, 23, 0.88)',
+    backdropFilter: 'blur(8px)',
+    border: '1px solid rgba(212, 175, 55, 0.45)',
+    borderRadius: '12px',
+    color: '#f5f5f5',
+    fontFamily: 'system-ui, sans-serif',
+    fontSize: '13px',
+    zIndex: '1000',
+    boxShadow: '0 8px 24px rgba(0,0,0,0.45)',
+    userSelect: 'none',
+  });
+
+  const makeBtn = (label, title) => {
+    const btn = document.createElement('button');
+    btn.textContent = label;
+    btn.title = title;
+    Object.assign(btn.style, {
+      background: 'rgba(255,255,255,0.1)',
+      color: '#fff',
+      border: '1px solid rgba(255,255,255,0.18)',
+      borderRadius: '7px',
+      padding: '5px 10px',
+      cursor: 'pointer',
+      fontSize: '13px',
+      fontWeight: '600',
+    });
+    btn.onmouseenter = () => { btn.style.background = 'rgba(212, 175, 55, 0.35)'; };
+    btn.onmouseleave = () => { btn.style.background = 'rgba(255,255,255,0.1)'; };
+    return btn;
+  };
+
+  const rewindBtn = makeBtn('⏪ -5s', 'Rewind 5s (J)');
+  const playPauseBtn = makeBtn('⏸ Pause', 'Play / Pause (K)');
+  const forwardBtn = makeBtn('+5s ⏩', 'Forward 5s (L)');
+
+  const seekBar = document.createElement('input');
+  seekBar.type = 'range';
+  seekBar.min = '0';
+  seekBar.max = '100';
+  seekBar.step = '0.1';
+  seekBar.value = '0';
+  seekBar.style.width = '140px';
+  seekBar.style.cursor = 'pointer';
+  seekBar.style.accentColor = '#d4af37';
+
+  const timeLabel = document.createElement('span');
+  timeLabel.textContent = '0:00 / 0:00';
+  timeLabel.style.minWidth = '76px';
+  timeLabel.style.textAlign = 'center';
+  timeLabel.style.fontVariantNumeric = 'tabular-nums';
+
+  const muteBtn = makeBtn('🔊', 'Mute / Unmute (M)');
+
+  const volBar = document.createElement('input');
+  volBar.type = 'range';
+  volBar.min = '0';
+  volBar.max = '1';
+  volBar.step = '0.05';
+  volBar.value = '0.8';
+  volBar.title = 'Volume (+/-)';
+  volBar.style.width = '75px';
+  volBar.style.cursor = 'pointer';
+  volBar.style.accentColor = '#d4af37';
+
+  const powerBtn = makeBtn('⏻ Off', 'Turn Off TV');
+  powerBtn.style.borderColor = 'rgba(239, 68, 68, 0.6)';
+
+  const fmtTime = (sec) => {
+    if (!Number.isFinite(sec)) return '0:00';
+    const m = Math.floor(sec / 60);
+    const s = Math.floor(sec % 60).toString().padStart(2, '0');
+    return `${m}:${s}`;
+  };
+
+  const syncPlayBtn = () => {
+    playPauseBtn.textContent = video.paused ? '▶ Play' : '⏸ Pause';
+  };
+
+  rewindBtn.onclick = (e) => {
+    e.stopPropagation();
+    video.currentTime = Math.max(0, video.currentTime - 5);
+  };
+
+  forwardBtn.onclick = (e) => {
+    e.stopPropagation();
+    video.currentTime = Math.min(video.duration || Infinity, video.currentTime + 5);
+  };
+
+  playPauseBtn.onclick = (e) => {
+    e.stopPropagation();
+    if (video.paused) video.play();
+    else video.pause();
+    syncPlayBtn();
+  };
+
+  seekBar.oninput = (e) => {
+    e.stopPropagation();
+    if (Number.isFinite(video.duration) && video.duration > 0) {
+      video.currentTime = (parseFloat(seekBar.value) / 100) * video.duration;
+    }
+  };
+
+  volBar.oninput = (e) => {
+    e.stopPropagation();
+    video.volume = parseFloat(volBar.value);
+    video.muted = video.volume === 0;
+    muteBtn.textContent = video.muted ? '🔇' : '🔊';
+  };
+
+  muteBtn.onclick = (e) => {
+    e.stopPropagation();
+    video.muted = !video.muted;
+    muteBtn.textContent = video.muted ? '🔇' : '🔊';
+  };
+
+  powerBtn.onclick = (e) => {
+    e.stopPropagation();
+    onPowerOff();
+  };
+
+  video.addEventListener('timeupdate', () => {
+    if (Number.isFinite(video.duration) && video.duration > 0) {
+      seekBar.value = String((video.currentTime / video.duration) * 100);
+      timeLabel.textContent = `${fmtTime(video.currentTime)} / ${fmtTime(video.duration)}`;
+    }
+  });
+  video.addEventListener('play', syncPlayBtn);
+  video.addEventListener('pause', syncPlayBtn);
+
+  // Keyboard shortcuts when TV is active (non-conflicting with WASD/Arrows)
+  window.addEventListener('keydown', (e) => {
+    if (hud.style.display === 'none') return;
+    if (e.target && ['INPUT', 'TEXTAREA'].includes(e.target.tagName)) return;
+
+    const key = e.key.toLowerCase();
+    if (key === 'k' || key === 'p') {
+      if (video.paused) video.play();
+      else video.pause();
+    } else if (key === 'j') {
+      video.currentTime = Math.max(0, video.currentTime - 5);
+    } else if (key === 'l') {
+      video.currentTime = Math.min(video.duration || Infinity, video.currentTime + 5);
+    } else if (key === 'm') {
+      video.muted = !video.muted;
+      muteBtn.textContent = video.muted ? '🔇' : '🔊';
+    } else if (e.key === '+' || e.key === '=') {
+      video.volume = Math.min(1, +(video.volume + 0.1).toFixed(2));
+      video.muted = false;
+      volBar.value = String(video.volume);
+      muteBtn.textContent = '🔊';
+    } else if (e.key === '-' || e.key === '_') {
+      video.volume = Math.max(0, +(video.volume - 0.1).toFixed(2));
+      volBar.value = String(video.volume);
+      muteBtn.textContent = video.volume === 0 ? '🔇' : '🔊';
+    }
+  });
+
+  hud.append(rewindBtn, playPauseBtn, forwardBtn, seekBar, timeLabel, muteBtn, volBar, powerBtn);
+  document.body.appendChild(hud);
+
+  return {
+    show: () => { hud.style.display = 'flex'; syncPlayBtn(); },
+    hide: () => { hud.style.display = 'none'; },
+  };
+}
+
+// TV Stand & interactive Video TV on the solid north wall (z = -3.7125)
 function buildTvUnit(m, lm) {
   const unit = new THREE.Group();
   unit.name = 'TVUnit';
@@ -37,7 +219,6 @@ function buildTvUnit(m, lm) {
       addMesh(unit, new THREE.CylinderGeometry(0.02, 0.015, 0.1, 10), m.gold, [dx, 0.05, dz]);
     }
   }
-  // Drawer trim lines
   for (const dx of [-0.6, 0.6]) {
     addMesh(unit, new THREE.BoxGeometry(1.1, 0.35, 0.02), m.wood, [dx, 0.325, 0.25]);
     addMesh(unit, new THREE.BoxGeometry(0.14, 0.02, 0.03), m.gold, [dx, 0.35, 0.27]);
@@ -47,14 +228,53 @@ function buildTvUnit(m, lm) {
   addMesh(unit, new THREE.BoxGeometry(0.5, 0.03, 0.24), m.gold, [0, 0.565, 0]);
   addMesh(unit, new THREE.CylinderGeometry(0.03, 0.03, 0.14, 12), m.gold, [0, 0.64, -0.04]);
   addMesh(unit, new THREE.BoxGeometry(1.75, 1.0, 0.05), lm.darkWood, [0, 1.2, 0]);
+
+  // Video Texture setup (attached to DOM so browsers allow full audio)
+  const video = document.createElement('video');
+  video.src = TV_VIDEO_URL;
+  video.loop = true;
+  video.playsInline = true;
+  video.preload = 'auto';
+  video.muted = false;
+  video.volume = 0.8;
+  video.style.display = 'none';
+  document.body.appendChild(video);
+
+  const videoTex = new THREE.VideoTexture(video);
+  videoTex.colorSpace = THREE.SRGBColorSpace;
+  const screenVideoMat = new THREE.MeshBasicMaterial({ map: videoTex });
+
   const screen = addMesh(unit, new THREE.BoxGeometry(1.65, 0.9, 0.02), lm.screenOff, [0, 1.2, 0.03], { cast: false });
 
   let tvOn = false;
+  const turnOffTv = () => {
+    tvOn = false;
+    video.pause();
+    screen.material = lm.screenOff;
+    remoteUI.hide();
+  };
+
+  const remoteUI = createTvRemoteUI(video, turnOffTv);
+
   makeInteractive(unit, {
     label: 'Smart TV (click to turn on / off)',
-    onClick: () => {
-      tvOn = !tvOn;
-      screen.material = tvOn ? lm.screenOn : lm.screenOff;
+    onClick: async () => {
+      if (!tvOn) {
+        tvOn = true;
+        screen.material = screenVideoMat;
+        video.muted = false;
+        video.volume = 0.8;
+        try {
+          await video.play();
+        } catch {
+          // Fallback if browser blocks unmuted autoplay on canvas click
+          video.muted = true;
+          await video.play();
+        }
+        remoteUI.show();
+      } else {
+        turnOffTv();
+      }
     },
   });
   return unit;
@@ -122,8 +342,8 @@ function buildCoffeeTable(m, lm) {
       addMesh(table, new THREE.CylinderGeometry(0.018, 0.018, 0.42, 12), m.gold, [dx, 0.21, dz]);
     }
   }
-  addMesh(table, new THREE.BoxGeometry(1.3, 0.04, 0.7), lm.darkWood, [0, 0.14, 0]);     // lower shelf
-  addMesh(table, new THREE.BoxGeometry(1.35, 0.025, 0.75), m.glass, [0, 0.42, 0], { cast: false }); // glass top
+  addMesh(table, new THREE.BoxGeometry(1.3, 0.04, 0.7), lm.darkWood, [0, 0.14, 0]);
+  addMesh(table, new THREE.BoxGeometry(1.35, 0.025, 0.75), m.glass, [0, 0.42, 0], { cast: false });
 
   // Stacked decor books + gold sphere
   addMesh(table, new THREE.BoxGeometry(0.28, 0.035, 0.2), lm.bookA, [-0.25, 0.45, 0.05]);
@@ -139,7 +359,6 @@ function buildBookshelf(m, lm) {
   shelf.name = 'Bookshelf';
   shelf.position.set(-2.65, 0, -3.45);
 
-  // Side uprights + 5 shelves
   for (const dx of [-0.45, 0.45]) {
     addMesh(shelf, new THREE.BoxGeometry(0.04, 2.0, 0.36), lm.darkWood, [dx, 1.0, 0]);
   }
@@ -147,7 +366,6 @@ function buildBookshelf(m, lm) {
     const y = 0.15 + i * 0.44;
     addMesh(shelf, new THREE.BoxGeometry(0.94, 0.035, 0.38), m.wood, [0, y, 0]);
   }
-  // Books & gold vase on shelves
   for (let i = 0; i < 5; i++) {
     addMesh(shelf, new THREE.BoxGeometry(0.045, 0.24, 0.22), i % 2 === 0 ? lm.bookA : lm.bookB, [-0.32 + i * 0.05, 0.73, 0]);
   }
@@ -212,8 +430,8 @@ export function createLivingRoom(room) {
 
   group.add(buildTvUnit(m, lm));
   group.add(buildSofa(m, lm));
-  group.add(buildArmchair(m, lm, -1.65, -1.75, Math.PI / 2));   // West armchair facing east
-  group.add(buildArmchair(m, lm, 2.05, -1.75, -Math.PI / 2));   // East armchair facing west
+  group.add(buildArmchair(m, lm, -1.65, -1.75, Math.PI / 2));
+  group.add(buildArmchair(m, lm, 2.05, -1.75, -Math.PI / 2));
   group.add(buildCoffeeTable(m, lm));
   group.add(buildBookshelf(m, lm));
   group.add(buildPlant(lm));
