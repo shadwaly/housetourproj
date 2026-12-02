@@ -50,9 +50,10 @@ const clock = new THREE.Clock();
 
 function animate() {
   requestAnimationFrame(animate);
-  controls.update();                               // needed for damping
-  house.userData.update?.(clock.getElapsedTime()); // room animations (rotating sculpture...)
-  interaction.update();                            // keeps hover outline on moving objects
+  const delta = Math.min(clock.getDelta(), 0.1);
+  controls.update(delta);                            // updates Orbit or First-Person walk
+  house.userData.update?.(clock.getElapsedTime());   // room animations (rotating sculpture...)
+  interaction.update();                              // keeps hover outline on moving objects
   renderer.render(scene, camera);
 }
 animate();
