@@ -31,18 +31,18 @@ function buildBed(m, bm) {
   addMesh(bed, new THREE.BoxGeometry(2.0, 1.15, 0.12), bm.darkWood, [0, 0.575, 1.05]);
   addMesh(bed, new THREE.BoxGeometry(1.86, 0.04, 0.02), m.gold, [0, 0.95, 0.98]); // gold headboard inlay
 
-  for (const dx of [-0.88, 0.88]) {
-    for (const dz of [-1.0, 1.0]) {
-      addMesh(bed, new THREE.CylinderGeometry(0.025, 0.018, 0.1, 12), m.gold, [dx, 0.05, dz]);
-    }
-  }
+  // Four gold bed legs
+  addMesh(bed, new THREE.CylinderGeometry(0.025, 0.018, 0.1, 12), m.gold, [-0.88, 0.05, -1.0]);
+  addMesh(bed, new THREE.CylinderGeometry(0.025, 0.018, 0.1, 12), m.gold, [-0.88, 0.05,  1.0]);
+  addMesh(bed, new THREE.CylinderGeometry(0.025, 0.018, 0.1, 12), m.gold, [ 0.88, 0.05, -1.0]);
+  addMesh(bed, new THREE.CylinderGeometry(0.025, 0.018, 0.1, 12), m.gold, [ 0.88, 0.05,  1.0]);
 
   // Mattress, folded duvet & two pillows
   addMesh(bed, new THREE.BoxGeometry(1.8, 0.22, 2.02), bm.sheets, [0, 0.46, -0.02]);
   addMesh(bed, new THREE.BoxGeometry(1.84, 0.24, 1.32), bm.duvet, [0, 0.47, -0.38]);
-  for (const dx of [-0.46, 0.46]) {
-    addMesh(bed, new THREE.BoxGeometry(0.68, 0.12, 0.42), bm.pillow, [dx, 0.62, 0.72]);
-  }
+  // Left and right bed pillows
+  addMesh(bed, new THREE.BoxGeometry(0.68, 0.12, 0.42), bm.pillow, [-0.46, 0.62, 0.72]);
+  addMesh(bed, new THREE.BoxGeometry(0.68, 0.12, 0.42), bm.pillow, [ 0.46, 0.62, 0.72]);
   return bed;
 }
 
@@ -55,11 +55,11 @@ function buildNightstand(m, bm, x, index) {
   addMesh(ns, new THREE.BoxGeometry(0.55, 0.48, 0.48), bm.darkWood, [0, 0.32, 0]);
   addMesh(ns, new THREE.BoxGeometry(0.58, 0.03, 0.5), m.wood, [0, 0.575, 0]);
   addMesh(ns, new THREE.BoxGeometry(0.14, 0.02, 0.02), m.gold, [0, 0.42, -0.25]); // drawer pull
-  for (const dx of [-0.22, 0.22]) {
-    for (const dz of [-0.19, 0.19]) {
-      addMesh(ns, new THREE.CylinderGeometry(0.018, 0.015, 0.08, 10), m.gold, [dx, 0.04, dz]);
-    }
-  }
+  // Four gold nightstand legs
+  addMesh(ns, new THREE.CylinderGeometry(0.018, 0.015, 0.08, 10), m.gold, [-0.22, 0.04, -0.19]);
+  addMesh(ns, new THREE.CylinderGeometry(0.018, 0.015, 0.08, 10), m.gold, [-0.22, 0.04,  0.19]);
+  addMesh(ns, new THREE.CylinderGeometry(0.018, 0.015, 0.08, 10), m.gold, [ 0.22, 0.04, -0.19]);
+  addMesh(ns, new THREE.CylinderGeometry(0.018, 0.015, 0.08, 10), m.gold, [ 0.22, 0.04,  0.19]);
 
   // Bedside Lamp (each lamp has its own cloned material so they toggle independently)
   const shadeMat = bm.lampShade.clone();
@@ -87,13 +87,15 @@ function buildWardrobe(m, bm) {
   addMesh(ward, new THREE.BoxGeometry(1.9, 2.25, 0.62), bm.darkWood, [0, 1.125, 0]);
   addMesh(ward, new THREE.BoxGeometry(1.96, 0.06, 0.66), m.wood, [0, 2.27, 0]); // crown molding
 
-  // 3 Doors + vertical gold handles
-  for (const dx of [-0.62, 0, 0.62]) {
-    addMesh(ward, new THREE.BoxGeometry(0.58, 2.1, 0.02), m.wood, [dx, 1.12, 0.315]);
-  }
-  for (const hx of [-0.38, -0.24, 0.38]) {
-    addMesh(ward, new THREE.CylinderGeometry(0.012, 0.012, 0.35, 10), m.gold, [hx, 1.15, 0.34]);
-  }
+  // Three wardrobe doors
+  addMesh(ward, new THREE.BoxGeometry(0.58, 2.1, 0.02), m.wood, [-0.62, 1.12, 0.315]);
+  addMesh(ward, new THREE.BoxGeometry(0.58, 2.1, 0.02), m.wood, [    0, 1.12, 0.315]);
+  addMesh(ward, new THREE.BoxGeometry(0.58, 2.1, 0.02), m.wood, [ 0.62, 1.12, 0.315]);
+
+  // Three gold door handles
+  addMesh(ward, new THREE.CylinderGeometry(0.012, 0.012, 0.35, 10), m.gold, [-0.38, 1.15, 0.34]);
+  addMesh(ward, new THREE.CylinderGeometry(0.012, 0.012, 0.35, 10), m.gold, [-0.24, 1.15, 0.34]);
+  addMesh(ward, new THREE.CylinderGeometry(0.012, 0.012, 0.35, 10), m.gold, [ 0.38, 1.15, 0.34]);
   return ward;
 }
 
@@ -107,11 +109,11 @@ function buildDeskAndChair(m, bm) {
   addMesh(desk, new THREE.BoxGeometry(1.3, 0.045, 0.6), m.wood, [0, 0.75, 0]);
   addMesh(desk, new THREE.BoxGeometry(0.38, 0.22, 0.54), bm.darkWood, [0.42, 0.62, 0]); // side drawer
   addMesh(desk, new THREE.BoxGeometry(0.1, 0.015, 0.02), m.gold, [0.42, 0.62, 0.28]);
-  for (const dx of [-0.58, 0.58]) {
-    for (const dz of [-0.24, 0.24]) {
-      addMesh(desk, new THREE.CylinderGeometry(0.02, 0.015, 0.73, 12), m.gold, [dx, 0.365, dz]);
-    }
-  }
+  // Four gold desk legs
+  addMesh(desk, new THREE.CylinderGeometry(0.02, 0.015, 0.73, 12), m.gold, [-0.58, 0.365, -0.24]);
+  addMesh(desk, new THREE.CylinderGeometry(0.02, 0.015, 0.73, 12), m.gold, [-0.58, 0.365,  0.24]);
+  addMesh(desk, new THREE.CylinderGeometry(0.02, 0.015, 0.73, 12), m.gold, [ 0.58, 0.365, -0.24]);
+  addMesh(desk, new THREE.CylinderGeometry(0.02, 0.015, 0.73, 12), m.gold, [ 0.58, 0.365,  0.24]);
 
   // Tabletop vanity mirror
   addMesh(desk, new THREE.BoxGeometry(0.54, 0.64, 0.02), m.gold, [-0.15, 1.12, -0.2]);
@@ -122,11 +124,12 @@ function buildDeskAndChair(m, bm) {
   chair.position.set(-0.1, 0, 0.45);
   addMesh(chair, new THREE.BoxGeometry(0.46, 0.08, 0.44), bm.chairFabric, [0, 0.45, 0]);
   addMesh(chair, new THREE.BoxGeometry(0.46, 0.42, 0.07), bm.chairFabric, [0, 0.68, 0.19]);
-  for (const dx of [-0.19, 0.19]) {
-    for (const dz of [-0.18, 0.18]) {
-      addMesh(chair, new THREE.CylinderGeometry(0.016, 0.012, 0.42, 10), m.gold, [dx, 0.21, dz]);
-    }
-  }
+  // Four gold desk chair legs
+  addMesh(chair, new THREE.CylinderGeometry(0.016, 0.012, 0.42, 10), m.gold, [-0.19, 0.21, -0.18]);
+  addMesh(chair, new THREE.CylinderGeometry(0.016, 0.012, 0.42, 10), m.gold, [-0.19, 0.21,  0.18]);
+  addMesh(chair, new THREE.CylinderGeometry(0.016, 0.012, 0.42, 10), m.gold, [ 0.19, 0.21, -0.18]);
+  addMesh(chair, new THREE.CylinderGeometry(0.016, 0.012, 0.42, 10), m.gold, [ 0.19, 0.21,  0.18]);
+  
   desk.add(chair);
   return desk;
 }
