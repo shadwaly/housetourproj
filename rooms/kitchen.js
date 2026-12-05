@@ -1,14 +1,10 @@
-// rooms/kitchen.js
-// Kitchen: island with stools & fruit bowl, back-wall cabinets, sink + faucet,
-// stove, oven, extractor hood, fridge, pendant lights, main light + wall switch.
 import * as THREE from 'three';
 import { createRoomGroup, addMesh } from './roomBase.js';
 import { getMaterials } from '../js/materials.js';
 import { makeInteractive } from '../js/interaction.js';
 
-// ---------------------------------------------------------------
-// Helper: one cabinet door that opens/closes around its left hinge
-// ---------------------------------------------------------------
+
+// one cabinet door that opens/closes around its left hinge
 function createCabinetDoor(m, { x, y, z, width, height, handleY, label }) {
   // Pivot group placed on the LEFT edge of the door, so rotation swings from the hinge
   const door = new THREE.Group();
@@ -34,10 +30,7 @@ function createCabinetDoor(m, { x, y, z, width, height, handleY, label }) {
   return door;
 }
 
-// ---------------------------------------------------------------
-// Main ceiling light (fixture + glowing bulb + real point light)
-// Returns the pieces so the wall switch can control them
-// ---------------------------------------------------------------
+// Main ceiling light 
 function buildMainLight(m) {
   const g = new THREE.Group();
 
@@ -58,10 +51,7 @@ function buildMainLight(m) {
   return { group: g, light, bulb };
 }
 
-// ---------------------------------------------------------------
-// Kitchen island: wooden base, marble top, gold strip, fruit bowl
-// The group sits at the island centre, so parts use small local offsets
-// ---------------------------------------------------------------
+// Kitchen island
 function buildIsland(m) {
   const g = new THREE.Group();
   g.position.set(0, 0, 0.7);
@@ -72,13 +62,11 @@ function buildIsland(m) {
   // Marble countertop
   addMesh(g, new THREE.BoxGeometry(2.35, 0.08, 1.25), m.ceramic, [0, 0.89, 0]);
 
-  // Gold decorative strip on the front face
+  // Gold decorative strip 
   addMesh(g, new THREE.BoxGeometry(2.2, 0.035, 0.025), m.gold, [0, 0.7, -0.555]);
 
-  // Fruit bowl sitting on the countertop
+  // Fruit bowl 
   addMesh(g, new THREE.CylinderGeometry(0.28, 0.2, 0.1, 24), m.ceramic, [0.65, 0.99, 0]);
-
-  // Three fruits inside the bowl (each has its own colour)
   const fruits = [
     { color: 0xc0392b, pos: [0.53, 1.12, 0] },
     { color: 0xf39c12, pos: [0.72, 1.12, 0] },
@@ -92,14 +80,12 @@ function buildIsland(m) {
   return g;
 }
 
-// ---------------------------------------------------------------
-// Two bar stools in front of the island
-// ---------------------------------------------------------------
+// Two mini chairs
 function buildStools(m) {
   const g = new THREE.Group();
   g.position.set(0, 0, 1.85);
 
-  // Offsets of the four legs relative to the seat centre
+  // Offsets of the four legs 
   const legOffsets = [[-0.14, -0.14], [0.14, -0.14], [-0.14, 0.14], [0.14, 0.14]];
 
   for (const x of [-0.65, 0.65]) {
@@ -115,9 +101,7 @@ function buildStools(m) {
   return g;
 }
 
-// ---------------------------------------------------------------
-// Back-wall counter: lower cabinets + marble top + backsplash
-// ---------------------------------------------------------------
+// Back-wall counter: lower cabinets + marble top 
 function buildLowerCabinets(m) {
   const g = new THREE.Group();
   const w = 1.9, h = 0.85, d = 0.55;
@@ -142,9 +126,7 @@ function buildLowerCabinets(m) {
   return g;
 }
 
-// ---------------------------------------------------------------
 // Upper wall cabinets (with interactive doors)
-// ---------------------------------------------------------------
 function buildUpperCabinets(m) {
   const g = new THREE.Group();
 
@@ -152,7 +134,7 @@ function buildUpperCabinets(m) {
     // Cabinet body
     addMesh(g, new THREE.BoxGeometry(1.85, 0.85, 0.4), m.wood, [x, 2.1, -3.45]);
 
-    // Interactive door (handle at the bottom edge)
+    // Interactive door 
     g.add(createCabinetDoor(m, {
       x, y: 2.1, z: -3.2325, width: 1.77, height: 0.77, handleY: -0.25,
       label: `Upper Cabinet ${i + 1}`,
@@ -162,9 +144,7 @@ function buildUpperCabinets(m) {
   return g;
 }
 
-// ---------------------------------------------------------------
-// Extractor hood (shafat) above the stove
-// ---------------------------------------------------------------
+// Extractor hood (shafat) 
 function buildHood(m) {
   const g = new THREE.Group();
 
@@ -188,9 +168,8 @@ function buildHood(m) {
   return g;
 }
 
-// ---------------------------------------------------------------
-// Sink basin and its rim (4 sides)
-// ---------------------------------------------------------------
+// Sink basin and its rim (el7od)
+
 function buildSink(m) {
   const g = new THREE.Group();
 
@@ -210,10 +189,7 @@ function buildSink(m) {
   return g;
 }
 
-// ---------------------------------------------------------------
-// Interactive gold faucet: click to turn the water on / off
-// Returns the group and an update(time) function for the droplets
-// ---------------------------------------------------------------
+// Interactive gold faucet (7anfya)
 function buildFaucet(m) {
   const g = new THREE.Group();
 
@@ -259,7 +235,7 @@ function buildFaucet(m) {
     },
   });
 
-  // Animation: droplets move down repeatedly (only while the water is on)
+  // Animation: droplets move down repeatedly 
   const update = (time) => {
     if (!waterOn) return;
     droplets.forEach((drop, i) => {
@@ -271,9 +247,7 @@ function buildFaucet(m) {
   return { group: g, update };
 }
 
-// ---------------------------------------------------------------
-// Built-in oven: frame, interactive glass door, control knobs
-// ---------------------------------------------------------------
+// Built-in oven
 function buildOven(m) {
   const g = new THREE.Group();
 
@@ -311,9 +285,7 @@ function buildOven(m) {
   return g;
 }
 
-// ---------------------------------------------------------------
 // Stove cooktop: black glass surface + four burners
-// ---------------------------------------------------------------
 function buildStove(m) {
   const g = new THREE.Group();
 
@@ -334,9 +306,7 @@ function buildStove(m) {
   return g;
 }
 
-// ---------------------------------------------------------------
-// Refrigerator: group placed at the fridge position, local offsets inside
-// ---------------------------------------------------------------
+// Refrigerator
 function buildFridge(m) {
   const g = new THREE.Group();
   g.position.set(2.65, 0, 2.65);
@@ -355,10 +325,7 @@ function buildFridge(m) {
   return g;
 }
 
-// ---------------------------------------------------------------
 // Two interactive pendant lights above the island
-// FIX: each lamp is moved to its own x, so they no longer overlap
-// ---------------------------------------------------------------
 function buildPendants(m) {
   const result = new THREE.Group();
 
@@ -405,9 +372,7 @@ function buildPendants(m) {
   return result;
 }
 
-// ---------------------------------------------------------------
-// Wall switch (west wall) that controls the main ceiling light
-// ---------------------------------------------------------------
+// Wall switch 
 function buildSwitch(m, mainLight) {
   const sw = new THREE.Group();
   sw.position.set(-3.22, 1.35, 2.0);
@@ -416,7 +381,7 @@ function buildSwitch(m, mainLight) {
   // Switch plate
   addMesh(sw, new THREE.BoxGeometry(0.18, 0.28, 0.035), m.plinth, [0, 0, 0]);
 
-  // Switch button (green glow when ON)
+  // Switch button 
   const buttonMat = new THREE.MeshStandardMaterial({
     color: 0xffffff, emissive: 0x44cc66, emissiveIntensity: 0.5,
   });
@@ -439,9 +404,7 @@ function buildSwitch(m, mainLight) {
   return sw;
 }
 
-// ===============================================================
 // MAIN FUNCTION: builds the kitchen by combining all the pieces
-// ===============================================================
 export function createKitchen(room) {
   // Room group + shared materials
   const group = createRoomGroup(room, 'Kitchen');
