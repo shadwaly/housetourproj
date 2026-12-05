@@ -74,7 +74,18 @@ function buildFloors() {
 function buildWalls(mats) {
   const group = new THREE.Group();
   group.name = 'walls';
-  for (const def of WALLS) group.add(buildWall(def, WALL_HEIGHT, mats));
+
+  for (const def of WALLS) {
+    group.add(buildWall(def, WALL_HEIGHT, mats));
+  }
+
+  // Update animations inside every wall
+  group.userData.update = (time) => {
+    for (const wall of group.children) {
+      wall.userData.update?.(time);
+    }
+  };
+
   return group;
 }
 
@@ -83,7 +94,13 @@ export function createHouse() {
   house.name = 'LuxuryHouse';
   const mats = getMaterials();
 
-  house.add(buildFoundation(mats), buildFloors(), buildWalls(mats));
+ const wallGroup = buildWalls(mats);
+
+house.add(
+  buildFoundation(mats),
+  buildFloors(),
+  wallGroup
+);
 
   // Room modules: each returns a Group positioned at its room's centre
   const roomGroups = {};
@@ -109,8 +126,16 @@ export function createHouse() {
   house.userData.rooms = roomGroups;
   // Called every frame by main.js; forwards the time to each room's animation
   house.userData.update = (time) => {
-    for (const g of Object.values(roomGroups)) g.userData.update?.(time);
-  };
+
+  // Update door animations
+  wallGroup.userData.update?.(time);
+
+  // Update room animations
+  for (const g of Object.values(roomGroups)) {
+    g.userData.update?.(time);
+  }
+
+};
 
   return house;
 }
