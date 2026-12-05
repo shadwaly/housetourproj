@@ -169,34 +169,6 @@ function createTvRemoteUI(video, onPowerOff) {
   video.addEventListener('play', syncPlayBtn);
   video.addEventListener('pause', syncPlayBtn);
 
-  // Keyboard shortcuts when TV is active (non-conflicting with WASD/Arrows)
-  window.addEventListener('keydown', (e) => {
-    if (hud.style.display === 'none') return;
-    if (e.target && ['INPUT', 'TEXTAREA'].includes(e.target.tagName)) return;
-
-    const key = e.key.toLowerCase();
-    if (key === 'k' || key === 'p') {
-      if (video.paused) video.play();
-      else video.pause();
-    } else if (key === 'j') {
-      video.currentTime = Math.max(0, video.currentTime - 5);
-    } else if (key === 'l') {
-      video.currentTime = Math.min(video.duration || Infinity, video.currentTime + 5);
-    } else if (key === 'm') {
-      video.muted = !video.muted;
-      muteBtn.textContent = video.muted ? '🔇' : '🔊';
-    } else if (e.key === '+' || e.key === '=') {
-      video.volume = Math.min(1, +(video.volume + 0.1).toFixed(2));
-      video.muted = false;
-      volBar.value = String(video.volume);
-      muteBtn.textContent = '🔊';
-    } else if (e.key === '-' || e.key === '_') {
-      video.volume = Math.max(0, +(video.volume - 0.1).toFixed(2));
-      volBar.value = String(video.volume);
-      muteBtn.textContent = video.volume === 0 ? '🔇' : '🔊';
-    }
-  });
-
   hud.append(rewindBtn, playPauseBtn, forwardBtn, seekBar, timeLabel, muteBtn, volBar, powerBtn);
   document.body.appendChild(hud);
 
@@ -214,31 +186,30 @@ function buildTvUnit(m, lm) {
 
   // Console cabinet + gold legs
   addMesh(unit, new THREE.BoxGeometry(2.4, 0.45, 0.5), lm.darkWood, [0, 0.325, 0]);
-  for (const dx of [-1.05, 1.05]) {
-    for (const dz of [-0.18, 0.18]) {
-      addMesh(unit, new THREE.CylinderGeometry(0.02, 0.015, 0.1, 10), m.gold, [dx, 0.05, dz]);
-    }
-  }
-  for (const dx of [-0.6, 0.6]) {
-    addMesh(unit, new THREE.BoxGeometry(1.1, 0.35, 0.02), m.wood, [dx, 0.325, 0.25]);
-    addMesh(unit, new THREE.BoxGeometry(0.14, 0.02, 0.03), m.gold, [dx, 0.35, 0.27]);
-  }
+  addMesh(unit, new THREE.CylinderGeometry(0.02, 0.015, 0.1, 10), m.gold, [-1.05, 0.05, -0.18]);
+  addMesh(unit, new THREE.CylinderGeometry(0.02, 0.015, 0.1, 10), m.gold, [-1.05, 0.05,  0.18]);
+  addMesh(unit, new THREE.CylinderGeometry(0.02, 0.015, 0.1, 10), m.gold, [ 1.05, 0.05, -0.18]);
+  addMesh(unit, new THREE.CylinderGeometry(0.02, 0.015, 0.1, 10), m.gold, [ 1.05, 0.05,  0.18]);
+  // Left cabinet door & handle
+  addMesh(unit, new THREE.BoxGeometry(1.1, 0.35, 0.02), m.wood, [-0.6, 0.325, 0.25]);
+  addMesh(unit, new THREE.BoxGeometry(0.14, 0.02, 0.03), m.gold, [-0.6, 0.35, 0.27]);
+
+  // Right cabinet door & handle
+  addMesh(unit, new THREE.BoxGeometry(1.1, 0.35, 0.02), m.wood, [0.6, 0.325, 0.25]);
+  addMesh(unit, new THREE.BoxGeometry(0.14, 0.02, 0.03), m.gold, [0.6, 0.35, 0.27]);
 
   // TV Stand & Frame
   addMesh(unit, new THREE.BoxGeometry(0.5, 0.03, 0.24), m.gold, [0, 0.565, 0]);
   addMesh(unit, new THREE.CylinderGeometry(0.03, 0.03, 0.14, 12), m.gold, [0, 0.64, -0.04]);
   addMesh(unit, new THREE.BoxGeometry(1.75, 1.0, 0.05), lm.darkWood, [0, 1.2, 0]);
 
-  // Video Texture setup (attached to DOM so browsers allow full audio)
+  // Video Texture setup
   const video = document.createElement('video');
   video.src = TV_VIDEO_URL;
   video.loop = true;
   video.playsInline = true;
-  video.preload = 'auto';
-  video.muted = false;
+  video.crossOrigin = 'anonymous';
   video.volume = 0.8;
-  video.style.display = 'none';
-  document.body.appendChild(video);
 
   const videoTex = new THREE.VideoTexture(video);
   videoTex.colorSpace = THREE.SRGBColorSpace;
@@ -258,19 +229,11 @@ function buildTvUnit(m, lm) {
 
   makeInteractive(unit, {
     label: 'Smart TV (click to turn on / off)',
-    onClick: async () => {
+    onClick: () => {
       if (!tvOn) {
         tvOn = true;
         screen.material = screenVideoMat;
-        video.muted = false;
-        video.volume = 0.8;
-        try {
-          await video.play();
-        } catch {
-          // Fallback if browser blocks unmuted autoplay on canvas click
-          video.muted = true;
-          await video.play();
-        }
+        video.play();
         remoteUI.show();
       } else {
         turnOffTv();
@@ -288,24 +251,29 @@ function buildSofa(m, lm) {
 
   // Base & gold legs
   addMesh(sofa, new THREE.BoxGeometry(2.5, 0.24, 0.9), lm.darkWood, [0, 0.22, 0]);
-  for (const dx of [-1.15, 1.15]) {
-    for (const dz of [-0.36, 0.36]) {
-      addMesh(sofa, new THREE.CylinderGeometry(0.025, 0.018, 0.1, 12), m.gold, [dx, 0.05, dz]);
-    }
-  }
+  // Four gold sofa legs
+  addMesh(sofa, new THREE.CylinderGeometry(0.025, 0.018, 0.1, 12), m.gold, [-1.15, 0.05, -0.36]);
+  addMesh(sofa, new THREE.CylinderGeometry(0.025, 0.018, 0.1, 12), m.gold, [-1.15, 0.05,  0.36]);
+  addMesh(sofa, new THREE.CylinderGeometry(0.025, 0.018, 0.1, 12), m.gold, [ 1.15, 0.05, -0.36]);
+  addMesh(sofa, new THREE.CylinderGeometry(0.025, 0.018, 0.1, 12), m.gold, [ 1.15, 0.05,  0.36]);
   // Seat cushions (3), backrest & armrests
-  for (const dx of [-0.76, 0, 0.76]) {
-    addMesh(sofa, new THREE.BoxGeometry(0.74, 0.16, 0.82), lm.upholstery, [dx, 0.42, 0.02]);
-  }
+  // Three seat cushions (left, center, right)
+  addMesh(sofa, new THREE.BoxGeometry(0.74, 0.16, 0.82), lm.upholstery, [-0.76, 0.42, 0.02]);
+  addMesh(sofa, new THREE.BoxGeometry(0.74, 0.16, 0.82), lm.upholstery, [ 0, 0.42, 0.02]);
+  addMesh(sofa, new THREE.BoxGeometry(0.74, 0.16, 0.82), lm.upholstery, [ 0.76, 0.42, 0.02]);
+
+  // Backrest
   addMesh(sofa, new THREE.BoxGeometry(2.3, 0.52, 0.22), lm.upholstery, [0, 0.6, 0.34]);
-  for (const dx of [-1.18, 1.18]) {
-    addMesh(sofa, new THREE.BoxGeometry(0.18, 0.42, 0.9), lm.upholstery, [dx, 0.55, 0]);
-  }
+
+  // Left and right armrests
+  addMesh(sofa, new THREE.BoxGeometry(0.18, 0.42, 0.9), lm.upholstery, [-1.18, 0.55, 0]);
+  addMesh(sofa, new THREE.BoxGeometry(0.18, 0.42, 0.9), lm.upholstery, [ 1.18, 0.55, 0]);
   // Accent throw pillows
-  for (const [dx, rot] of [[-0.92, 0.25], [0.92, -0.25]]) {
-    const pillow = addMesh(sofa, new THREE.BoxGeometry(0.34, 0.32, 0.12), lm.cushion, [dx, 0.62, 0.16]);
-    pillow.rotation.y = rot;
-  }
+  const leftPillow = addMesh(sofa, new THREE.BoxGeometry(0.34, 0.32, 0.12), lm.cushion, [-0.92, 0.62, 0.16]);
+  leftPillow.rotation.y = -0.50;
+
+  const rightPillow = addMesh(sofa, new THREE.BoxGeometry(0.34, 0.32, 0.12), lm.cushion, [0.92, 0.62, 0.16]);
+  rightPillow.rotation.y = 0.50;
   return sofa;
 }
 
@@ -316,17 +284,21 @@ function buildArmchair(m, lm, x, z, rotY) {
   chair.position.set(x, 0, z);
   chair.rotation.y = rotY;
 
+  // Base frame + four gold legs
   addMesh(chair, new THREE.BoxGeometry(0.85, 0.22, 0.82), lm.darkWood, [0, 0.21, 0]);
-  for (const dx of [-0.35, 0.35]) {
-    for (const dz of [-0.33, 0.33]) {
-      addMesh(chair, new THREE.CylinderGeometry(0.02, 0.015, 0.1, 10), m.gold, [dx, 0.05, dz]);
-    }
-  }
-  addMesh(chair, new THREE.BoxGeometry(0.68, 0.15, 0.74), lm.upholstery, [0, 0.395, 0.02]);
-  addMesh(chair, new THREE.BoxGeometry(0.68, 0.48, 0.18), lm.upholstery, [0, 0.56, 0.32]);
-  for (const dx of [-0.37, 0.37]) {
-    addMesh(chair, new THREE.BoxGeometry(0.14, 0.38, 0.82), lm.upholstery, [dx, 0.51, 0]);
-  }
+  addMesh(chair, new THREE.CylinderGeometry(0.02, 0.015, 0.1, 10), m.gold, [-0.35, 0.05, -0.33]);
+  addMesh(chair, new THREE.CylinderGeometry(0.02, 0.015, 0.1, 10), m.gold, [-0.35, 0.05,  0.33]);
+  addMesh(chair, new THREE.CylinderGeometry(0.02, 0.015, 0.1, 10), m.gold, [ 0.35, 0.05, -0.33]);
+  addMesh(chair, new THREE.CylinderGeometry(0.02, 0.015, 0.1, 10), m.gold, [ 0.35, 0.05,  0.33]);
+
+  // Seat cushion & backrest (flipped so rotY = 0 faces +Z)
+  addMesh(chair, new THREE.BoxGeometry(0.68, 0.15, 0.74), lm.upholstery, [0, 0.395, -0.02]);
+  addMesh(chair, new THREE.BoxGeometry(0.68, 0.48, 0.18), lm.upholstery, [0, 0.56, -0.32]);
+
+  // Left and right chair armrests
+  addMesh(chair, new THREE.BoxGeometry(0.14, 0.38, 0.82), lm.upholstery, [-0.37, 0.51, 0]);
+  addMesh(chair, new THREE.BoxGeometry(0.14, 0.38, 0.82), lm.upholstery, [ 0.37, 0.51, 0]);
+
   return chair;
 }
 
@@ -337,11 +309,12 @@ function buildCoffeeTable(m, lm) {
   table.position.set(0.3, 0, -1.85);
 
   // Gold frame legs
-  for (const dx of [-0.62, 0.62]) {
-    for (const dz of [-0.32, 0.32]) {
-      addMesh(table, new THREE.CylinderGeometry(0.018, 0.018, 0.42, 12), m.gold, [dx, 0.21, dz]);
-    }
-  }
+  addMesh(table, new THREE.CylinderGeometry(0.018, 0.018, 0.42, 12), m.gold, [-0.62, 0.21, -0.32]);
+  addMesh(table, new THREE.CylinderGeometry(0.018, 0.018, 0.42, 12), m.gold, [-0.62, 0.21,  0.32]);
+  addMesh(table, new THREE.CylinderGeometry(0.018, 0.018, 0.42, 12), m.gold, [ 0.62, 0.21, -0.32]);
+  addMesh(table, new THREE.CylinderGeometry(0.018, 0.018, 0.42, 12), m.gold, [ 0.62, 0.21,  0.32]);
+
+  // Lower dark-wood shelf & glass tabletop
   addMesh(table, new THREE.BoxGeometry(1.3, 0.04, 0.7), lm.darkWood, [0, 0.14, 0]);
   addMesh(table, new THREE.BoxGeometry(1.35, 0.025, 0.75), m.glass, [0, 0.42, 0], { cast: false });
 
@@ -359,16 +332,25 @@ function buildBookshelf(m, lm) {
   shelf.name = 'Bookshelf';
   shelf.position.set(-2.65, 0, -3.45);
 
-  for (const dx of [-0.45, 0.45]) {
-    addMesh(shelf, new THREE.BoxGeometry(0.04, 2.0, 0.36), lm.darkWood, [dx, 1.0, 0]);
-  }
-  for (let i = 0; i < 5; i++) {
-    const y = 0.15 + i * 0.44;
-    addMesh(shelf, new THREE.BoxGeometry(0.94, 0.035, 0.38), m.wood, [0, y, 0]);
-  }
-  for (let i = 0; i < 5; i++) {
-    addMesh(shelf, new THREE.BoxGeometry(0.045, 0.24, 0.22), i % 2 === 0 ? lm.bookA : lm.bookB, [-0.32 + i * 0.05, 0.73, 0]);
-  }
+  // Left and right vertical side panels
+  addMesh(shelf, new THREE.BoxGeometry(0.04, 2.0, 0.36), lm.darkWood, [-0.45, 1.0, 0]);
+  addMesh(shelf, new THREE.BoxGeometry(0.04, 2.0, 0.36), lm.darkWood, [ 0.45, 1.0, 0]);
+
+  // Five horizontal shelves (bottom to top)
+  addMesh(shelf, new THREE.BoxGeometry(0.94, 0.035, 0.38), m.wood, [0, 0.15, 0]);
+  addMesh(shelf, new THREE.BoxGeometry(0.94, 0.035, 0.38), m.wood, [0, 0.59, 0]);
+  addMesh(shelf, new THREE.BoxGeometry(0.94, 0.035, 0.38), m.wood, [0, 1.03, 0]);
+  addMesh(shelf, new THREE.BoxGeometry(0.94, 0.035, 0.38), m.wood, [0, 1.47, 0]);
+  addMesh(shelf, new THREE.BoxGeometry(0.94, 0.035, 0.38), m.wood, [0, 1.91, 0]);
+
+  // Five books on the second shelf
+  addMesh(shelf, new THREE.BoxGeometry(0.045, 0.24, 0.22), lm.bookA, [-0.32, 0.73, 0]);
+  addMesh(shelf, new THREE.BoxGeometry(0.045, 0.24, 0.22), lm.bookB, [-0.27, 0.73, 0]);
+  addMesh(shelf, new THREE.BoxGeometry(0.045, 0.24, 0.22), lm.bookA, [-0.22, 0.73, 0]);
+  addMesh(shelf, new THREE.BoxGeometry(0.045, 0.24, 0.22), lm.bookB, [-0.17, 0.73, 0]);
+  addMesh(shelf, new THREE.BoxGeometry(0.045, 0.24, 0.22), lm.bookA, [-0.12, 0.73, 0]);
+
+  // Gold decorative vase on the third shelf
   addMesh(shelf, new THREE.CylinderGeometry(0.07, 0.05, 0.22, 16), m.gold, [0.22, 1.16, 0]);
   return shelf;
 }
@@ -379,14 +361,16 @@ function buildPlant(lm) {
   plant.name = 'IndoorPlant';
   plant.position.set(-2.75, 0, 3.05);
 
+  // Pot & trunk
   addMesh(plant, new THREE.CylinderGeometry(0.22, 0.16, 0.42, 20), lm.plantPot, [0, 0.21, 0]);
   addMesh(plant, new THREE.CylinderGeometry(0.025, 0.035, 0.85, 10), lm.darkWood, [0, 0.75, 0]);
-  const crowns = [
-    [0, 1.25, 0, 0.32], [-0.18, 1.05, 0.12, 0.22], [0.2, 1.08, -0.1, 0.24], [0.05, 0.95, 0.2, 0.2],
-  ];
-  for (const [x, y, z, r] of crowns) {
-    addMesh(plant, new THREE.SphereGeometry(r, 14, 12), lm.foliage, [x, y, z]);
-  }
+
+  // Four foliage crowns
+  addMesh(plant, new THREE.SphereGeometry(0.32, 14, 12), lm.foliage, [    0, 1.25,     0]);
+  addMesh(plant, new THREE.SphereGeometry(0.22, 14, 12), lm.foliage, [-0.18, 1.05,  0.12]);
+  addMesh(plant, new THREE.SphereGeometry(0.24, 14, 12), lm.foliage, [  0.2, 1.08,  -0.1]);
+  addMesh(plant, new THREE.SphereGeometry(0.2,  14, 12), lm.foliage, [ 0.05, 0.95,   0.2]);
+
   return plant;
 }
 
