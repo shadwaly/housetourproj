@@ -49,7 +49,78 @@ scene.environmentIntensity = 0.5;
 // ---- Controls ----
 const controls = createControls(camera, renderer.domElement);
 
-setupLighting(scene);
+const lighting = setupLighting(scene);
+
+// ==================================================
+// MORNING / NIGHT MODE
+// ==================================================
+
+let isNight = false;
+
+const dayBackground = new THREE.Color(0xe9dfcb);
+const nightBackground = new THREE.Color(0x101a35);
+
+const dayEnvironment = 0.5;
+const nightEnvironment = 0.12;
+
+const dayHemisphere = 0.6;
+const nightHemisphere = 0.12;
+
+const daySun = 2.2;
+const nightSun = 0;
+
+const modeButton = document.createElement('button');
+
+modeButton.textContent = '🌙 Night Mode';
+
+Object.assign(modeButton.style, {
+  position: 'fixed',
+  top: '20px',
+  right: '20px',
+  zIndex: '1000',
+  padding: '12px 20px',
+  border: 'none',
+  borderRadius: '10px',
+  background: '#252c45',
+  color: 'white',
+  fontSize: '15px',
+  fontWeight: 'bold',
+  cursor: 'pointer',
+  boxShadow: '0 4px 12px rgba(0,0,0,0.3)'
+});
+
+document.body.appendChild(modeButton);
+
+modeButton.addEventListener('click', () => {
+  isNight = !isNight;
+
+  if (isNight) {
+    // Night sky
+    scene.background.copy(nightBackground);
+
+    // Reduce natural lighting
+    lighting.hemi.intensity = nightHemisphere;
+    lighting.dirLight.intensity = nightSun;
+
+    // Darken environment reflections
+    scene.environmentIntensity = nightEnvironment;
+
+    modeButton.textContent = '☀️ Morning Mode';
+  } else {
+    // Morning sky
+    scene.background.copy(dayBackground);
+
+    // Restore natural lighting
+    lighting.hemi.intensity = dayHemisphere;
+    lighting.dirLight.intensity = daySun;
+
+    // Restore environment brightness
+    scene.environmentIntensity = dayEnvironment;
+
+    modeButton.textContent = '🌙 Night Mode';
+  }
+});
+
 
 // ---- House ----
 const house = createHouse();
