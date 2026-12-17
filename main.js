@@ -153,6 +153,7 @@ const focusHeight = 1.1;
 const transitionDuration = 0.9;
 
 function focusRoom(roomId) {
+  if (controls.isFirstPerson) return;
   const room = ROOMS.find(r => r.id === roomId);
 
   if (!room) return;
