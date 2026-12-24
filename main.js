@@ -129,12 +129,16 @@ modeButton.addEventListener('click', () => {
 const house = createHouse();
 scene.add(house);
 
+// Enable first-person collision with walls and doors.
+controls.setCollisionRoot(house.userData.collisionRoot);
+
 // ---- Interactions ----
 const interaction = createInteraction({
   camera,
   domElement: renderer.domElement,
   scene,
-  root: house
+  root: house,
+  controls
 });
 
 // ==================================================
@@ -156,10 +160,17 @@ const focusHeight = 1.1;
 const transitionDuration = 0.9;
 
 function focusRoom(roomId) {
-  if (controls.isFirstPerson) return;
-  const room = ROOMS.find(r => r.id === roomId);
+  if (
+    controls.isFirstPerson ||
+    window.__tvCameraBusy ||
+    window.__tvGameActive
+  ) return;
+   const room = ROOMS.find((r) => r.id === roomId);
 
-  if (!room) return;
+  if (!room) {
+    console.warn(`Room not found: ${roomId}`);
+    return;
+  }
 
   // Current camera direction relative to its target.
   const direction = new THREE.Vector3()

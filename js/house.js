@@ -124,6 +124,9 @@ house.add(
   }
 
   house.userData.rooms = roomGroups;
+  // Used by first-person collision detection.
+// Contains wall sections, door frames, and animated door panels.
+house.userData.collisionRoot = wallGroup;
   // Called every frame by main.js; forwards the time to each room's animation
   house.userData.update = (time) => {
 
