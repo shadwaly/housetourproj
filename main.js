@@ -30,6 +30,7 @@ scene.environmentIntensity = 0.5;
 
 // ---- Controls, lights, house ----
 const controls = createControls(camera, renderer.domElement);
+window.__tvCameraRig = { camera, controls }; //KIRO
 setupLighting(scene);
 
 const house = createHouse();
