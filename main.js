@@ -47,7 +47,10 @@ scene.environment = pmrem.fromScene(
 scene.environmentIntensity = 0.5;
 
 // ---- Controls ----
+
 const controls = createControls(camera, renderer.domElement);
+
+window.__tvCameraRig = { camera, controls }; //KTRO
 
 const lighting = setupLighting(scene);
 

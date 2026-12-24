@@ -1,5 +1,5 @@
 // rooms/livingRoom.js
-// Living Room: TV console + interactive video screen with remote UI controls,
+// Living Room: TV console + interactive video/game screen with remote UI controls,
 // 3-seater sofa, 2 armchairs, glass-top coffee table, area rug, bookshelf,
 // indoor plant, wall art & light switch.
 // Room local coords: x -3.3..3.3, z -3.7125..3.7125, opening on the EAST side (z ~ +0.71).
@@ -8,7 +8,12 @@ import { createRoomGroup, addMesh, addRoomLight, toggleLight } from './roomBase.
 import { getMaterials, COLORS } from '../js/materials.js';
 import { makeInteractive } from '../js/interaction.js';
 
-const TV_VIDEO_URL = new URL('../assets/tv_video.mp4', import.meta.url).href;
+const TV_CHANNELS = [
+  { type: 'video', name: 'CH 1 • Track 1', url: new URL('../assets/tv_video.mp4', import.meta.url).href },
+  { type: 'video', name: 'CH 2 • Track 2', url: new URL('../assets/tv_video2.mp4', import.meta.url).href },
+  { type: 'video', name: 'CH 3 • Track 3', url: new URL('../assets/tv_video3.mp4', import.meta.url).href },
+  { type: 'game',  name: 'CH 4 • Pac-Man' },
+];
 
 function createLivingMaterials() {
   return {
@@ -24,8 +29,224 @@ function createLivingMaterials() {
   };
 }
 
+// Mini Pac-Man engine rendered onto an offscreen canvas for the 3D TV screen
+function createTvPacManGame() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 640;
+  canvas.height = 360;
+  const ctx = canvas.getContext('2d');
+
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  const material = new THREE.MeshBasicMaterial({ map: texture });
+
+  // 20 cols x 11 rows maze (1 = wall, 0 = dot, 2 = empty)
+  const BASE_MAP = [
+    [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+    [1,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,0,1],
+    [1,0,1,1,0,1,1,1,0,1,1,0,1,1,1,0,1,1,0,1],
+    [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+    [1,0,1,1,0,1,0,1,1,2,2,1,1,0,1,0,1,1,0,1],
+    [1,0,0,0,0,1,0,1,2,2,2,2,1,0,1,0,0,0,0,1],
+    [1,0,1,1,0,1,0,1,1,1,1,1,1,0,1,0,1,1,0,1],
+    [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+    [1,0,1,1,0,1,1,1,0,1,1,0,1,1,1,0,1,1,0,1],
+    [1,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,0,1],
+    [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+  ];
+
+  const COLS = 20;
+  const ROWS = 11;
+  const TILE = 28;
+  const OFFSET_X = (canvas.width - COLS * TILE) / 2;
+  const OFFSET_Y = 38;
+
+  let map = [];
+  let dotsLeft = 0;
+  let score = 0;
+  let state = 'playing'; // 'playing' | 'gameover' | 'win'
+  let pac = { x: 1, y: 1, dx: 1, dy: 0, nextDx: 1, nextDy: 0 };
+  let ghosts = [];
+  let moveTimer = 0;
+  let mouthPhase = 0;
+
+  const reset = () => {
+    map = BASE_MAP.map((row) => [...row]);
+    dotsLeft = 0;
+    for (let r = 0; r < ROWS; r++) {
+      for (let c = 0; c < COLS; c++) {
+        if (map[r][c] === 0) dotsLeft++;
+      }
+    }
+    map[1][1] = 2;
+    dotsLeft--;
+    score = 0;
+    state = 'playing';
+    pac = { x: 1, y: 1, dx: 1, dy: 0, nextDx: 1, nextDy: 0 };
+    ghosts = [
+      { x: 9, y: 5, dx: 0, dy: -1, color: '#ff4d4d' },
+      { x: 10, y: 5, dx: 0, dy: -1, color: '#38bdf8' },
+    ];
+  };
+
+  reset();
+
+  const canMove = (x, y) => x >= 0 && x < COLS && y >= 0 && y < ROWS && map[y][x] !== 1;
+
+  const stepLogic = () => {
+    if (state !== 'playing') return;
+
+    if (canMove(pac.x + pac.nextDx, pac.y + pac.nextDy)) {
+      pac.dx = pac.nextDx;
+      pac.dy = pac.nextDy;
+    }
+    if (canMove(pac.x + pac.dx, pac.y + pac.dy)) {
+      pac.x += pac.dx;
+      pac.y += pac.dy;
+    }
+
+    if (map[pac.y][pac.x] === 0) {
+      map[pac.y][pac.x] = 2;
+      score += 10;
+      dotsLeft--;
+      if (dotsLeft <= 0) state = 'win';
+    }
+
+    for (const g of ghosts) {
+      if (g.x === pac.x && g.y === pac.y) { state = 'gameover'; return; }
+      const dirs = [
+        { dx: 1, dy: 0 }, { dx: -1, dy: 0 },
+        { dx: 0, dy: 1 }, { dx: 0, dy: -1 },
+      ].filter((d) => canMove(g.x + d.dx, g.y + d.dy) && !(d.dx === -g.dx && d.dy === -g.dy));
+
+      const choices = dirs.length ? dirs : [
+        { dx: 1, dy: 0 }, { dx: -1, dy: 0 }, { dx: 0, dy: 1 }, { dx: 0, dy: -1 },
+      ].filter((d) => canMove(g.x + d.dx, g.y + d.dy));
+
+      if (choices.length) {
+        choices.sort((a, b) => {
+          const da = Math.hypot(g.x + a.dx - pac.x, g.y + a.dy - pac.y);
+          const db = Math.hypot(g.x + b.dx - pac.x, g.y + b.dy - pac.y);
+          return da - db;
+        });
+        const pick = Math.random() < 0.6 ? choices[0] : choices[Math.floor(Math.random() * choices.length)];
+        g.dx = pick.dx;
+        g.dy = pick.dy;
+        g.x += g.dx;
+        g.y += g.dy;
+      }
+      if (g.x === pac.x && g.y === pac.y) { state = 'gameover'; return; }
+    }
+  };
+
+  const draw = () => {
+    ctx.fillStyle = '#090b10';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    // Top HUD bar
+    ctx.fillStyle = '#facc15';
+    ctx.font = 'bold 18px monospace';
+    ctx.textAlign = 'left';
+    ctx.fillText(`PAC-MAN   SCORE: ${score}`, OFFSET_X, 25);
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '13px monospace';
+    ctx.textAlign = 'right';
+    ctx.fillText('ARROWS / WASD: Move  |  R: Restart  |  ESC: Stand Up', canvas.width - OFFSET_X, 25);
+
+    // Maze & Dots
+    for (let r = 0; r < ROWS; r++) {
+      for (let c = 0; c < COLS; c++) {
+        const px = OFFSET_X + c * TILE;
+        const py = OFFSET_Y + r * TILE;
+        if (map[r][c] === 1) {
+          ctx.fillStyle = '#1d4ed8';
+          ctx.fillRect(px + 2, py + 2, TILE - 4, TILE - 4);
+          ctx.strokeStyle = '#60a5fa';
+          ctx.lineWidth = 1.5;
+          ctx.strokeRect(px + 2, py + 2, TILE - 4, TILE - 4);
+        } else if (map[r][c] === 0) {
+          ctx.fillStyle = '#fde68a';
+          ctx.beginPath();
+          ctx.arc(px + TILE / 2, py + TILE / 2, 3.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    }
+
+    // Pac-Man
+    const cx = OFFSET_X + pac.x * TILE + TILE / 2;
+    const cy = OFFSET_Y + pac.y * TILE + TILE / 2;
+    const angle = Math.atan2(pac.dy, pac.dx);
+    const mouth = 0.25 * Math.abs(Math.sin(mouthPhase));
+    ctx.fillStyle = '#facc15';
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.arc(cx, cy, TILE * 0.4, angle + mouth, angle + Math.PI * 2 - mouth);
+    ctx.closePath();
+    ctx.fill();
+
+    // Ghosts
+    for (const g of ghosts) {
+      const gx = OFFSET_X + g.x * TILE + TILE / 2;
+      const gy = OFFSET_Y + g.y * TILE + TILE / 2;
+      ctx.fillStyle = g.color;
+      ctx.beginPath();
+      ctx.arc(gx, gy - 2, TILE * 0.38, Math.PI, 0);
+      ctx.lineTo(gx + TILE * 0.38, gy + TILE * 0.35);
+      ctx.lineTo(gx - TILE * 0.38, gy + TILE * 0.35);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#fff';
+      ctx.beginPath();
+      ctx.arc(gx - 4, gy - 3, 2.5, 0, Math.PI * 2);
+      ctx.arc(gx + 4, gy - 3, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Overlay Banner on Win / Game Over
+    if (state !== 'playing') {
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.72)';
+      ctx.fillRect(OFFSET_X, OFFSET_Y, COLS * TILE, ROWS * TILE);
+      ctx.fillStyle = state === 'win' ? '#4ade80' : '#f87171';
+      ctx.font = 'bold 34px monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText(state === 'win' ? 'YOU WIN!' : 'GAME OVER', canvas.width / 2, canvas.height / 2);
+      ctx.fillStyle = '#f8fafc';
+      ctx.font = '16px monospace';
+      ctx.fillText(`Final Score: ${score}  —  Press R to Play Again`, canvas.width / 2, canvas.height / 2 + 34);
+    }
+
+    texture.needsUpdate = true;
+  };
+
+  const handleKeyDown = (e) => {
+    const k = e.key.toLowerCase();
+    if (k === 'arrowup' || k === 'w')    { e.preventDefault(); pac.nextDx = 0; pac.nextDy = -1; }
+    if (k === 'arrowdown' || k === 's')  { e.preventDefault(); pac.nextDx = 0; pac.nextDy = 1; }
+    if (k === 'arrowleft' || k === 'a')  { e.preventDefault(); pac.nextDx = -1; pac.nextDy = 0; }
+    if (k === 'arrowright' || k === 'd') { e.preventDefault(); pac.nextDx = 1; pac.nextDy = 0; }
+    if (k === 'r' && state !== 'playing') reset();
+  };
+
+  return {
+    material,
+    reset,
+    handleKeyDown,
+    update: (dt) => {
+      mouthPhase += dt * 12;
+      moveTimer += dt;
+      if (moveTimer >= 0.18) {
+        moveTimer = 0;
+        stepLogic();
+      }
+      draw();
+    },
+  };
+}
+
 // Builds a clean floating TV Remote HUD when the TV is powered on
-function createTvRemoteUI(video, onPowerOff) {
+// Builds a clean floating TV Remote HUD when the TV is powered on
+function createTvRemoteUI(video, channels, onChannelChange, onToggleSeat, onPlayGame, onPowerOff) {
   const existing = document.getElementById('tv-remote-hud');
   if (existing) existing.remove();
 
@@ -38,7 +259,9 @@ function createTvRemoteUI(video, onPowerOff) {
     transform: 'translateX(-50%)',
     display: 'none',
     alignItems: 'center',
-    gap: '10px',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    gap: '8px',
     padding: '10px 16px',
     background: 'rgba(17, 19, 23, 0.88)',
     backdropFilter: 'blur(8px)',
@@ -71,9 +294,30 @@ function createTvRemoteUI(video, onPowerOff) {
     return btn;
   };
 
-  const rewindBtn = makeBtn('⏪ -5s', 'Rewind 5s (J)');
-  const playPauseBtn = makeBtn('⏸ Pause', 'Play / Pause (K)');
-  const forwardBtn = makeBtn('+5s ⏩', 'Forward 5s (L)');
+  const prevChBtn = makeBtn('⏮ CH-', 'Previous Channel');
+  const chBadge = document.createElement('span');
+  chBadge.textContent = channels[0].name;
+  Object.assign(chBadge.style, {
+    padding: '4px 10px',
+    background: 'rgba(212, 175, 55, 0.2)',
+    border: '1px solid rgba(212, 175, 55, 0.5)',
+    borderRadius: '6px',
+    color: '#f5d77f',
+    fontWeight: '700',
+    minWidth: '120px',
+    textAlign: 'center',
+  });
+  const nextChBtn = makeBtn('CH+ ⏭', 'Next Channel');
+
+  const sitBtn = makeBtn('🛋️ Sit', 'Sit / Stand in front of TV (Esc)');
+  sitBtn.style.borderColor = 'rgba(96, 165, 250, 0.6)';
+
+  const gameBtn = makeBtn('🎮 Pac-Man', 'Switch to Pac-Man Game');
+  gameBtn.style.borderColor = 'rgba(250, 204, 21, 0.6)';
+
+  const rewindBtn = makeBtn('⏪ -5s', 'Rewind 5s');
+  const playPauseBtn = makeBtn('⏸ Pause', 'Play / Pause');
+  const forwardBtn = makeBtn('+5s ⏩', 'Forward 5s');
 
   const seekBar = document.createElement('input');
   seekBar.type = 'range';
@@ -81,7 +325,7 @@ function createTvRemoteUI(video, onPowerOff) {
   seekBar.max = '100';
   seekBar.step = '0.1';
   seekBar.value = '0';
-  seekBar.style.width = '140px';
+  seekBar.style.width = '110px';
   seekBar.style.cursor = 'pointer';
   seekBar.style.accentColor = '#d4af37';
 
@@ -91,21 +335,21 @@ function createTvRemoteUI(video, onPowerOff) {
   timeLabel.style.textAlign = 'center';
   timeLabel.style.fontVariantNumeric = 'tabular-nums';
 
-  const muteBtn = makeBtn('🔊', 'Mute / Unmute (M)');
-
+  const muteBtn = makeBtn('🔊', 'Mute / Unmute');
   const volBar = document.createElement('input');
   volBar.type = 'range';
   volBar.min = '0';
   volBar.max = '1';
   volBar.step = '0.05';
   volBar.value = '0.8';
-  volBar.title = 'Volume (+/-)';
-  volBar.style.width = '75px';
+  volBar.style.width = '65px';
   volBar.style.cursor = 'pointer';
   volBar.style.accentColor = '#d4af37';
 
   const powerBtn = makeBtn('⏻ Off', 'Turn Off TV');
   powerBtn.style.borderColor = 'rgba(239, 68, 68, 0.6)';
+
+  const mediaControls = [rewindBtn, playPauseBtn, forwardBtn, seekBar, timeLabel, muteBtn, volBar];
 
   const fmtTime = (sec) => {
     if (!Number.isFinite(sec)) return '0:00';
@@ -118,47 +362,36 @@ function createTvRemoteUI(video, onPowerOff) {
     playPauseBtn.textContent = video.paused ? '▶ Play' : '⏸ Pause';
   };
 
-  rewindBtn.onclick = (e) => {
-    e.stopPropagation();
-    video.currentTime = Math.max(0, video.currentTime - 5);
-  };
-
-  forwardBtn.onclick = (e) => {
-    e.stopPropagation();
-    video.currentTime = Math.min(video.duration || Infinity, video.currentTime + 5);
-  };
-
+  prevChBtn.onclick = (e) => { e.stopPropagation(); onChannelChange(-1); };
+  nextChBtn.onclick = (e) => { e.stopPropagation(); onChannelChange(1); };
+  sitBtn.onclick = (e) => { e.stopPropagation(); onToggleSeat(); };
+  gameBtn.onclick = (e) => { e.stopPropagation(); onPlayGame(); };
+  rewindBtn.onclick = (e) => { e.stopPropagation(); video.currentTime = Math.max(0, video.currentTime - 5); };
+  forwardBtn.onclick = (e) => { e.stopPropagation(); video.currentTime = Math.min(video.duration || Infinity, video.currentTime + 5); };
   playPauseBtn.onclick = (e) => {
     e.stopPropagation();
     if (video.paused) video.play();
     else video.pause();
     syncPlayBtn();
   };
-
   seekBar.oninput = (e) => {
     e.stopPropagation();
     if (Number.isFinite(video.duration) && video.duration > 0) {
       video.currentTime = (parseFloat(seekBar.value) / 100) * video.duration;
     }
   };
-
   volBar.oninput = (e) => {
     e.stopPropagation();
     video.volume = parseFloat(volBar.value);
     video.muted = video.volume === 0;
     muteBtn.textContent = video.muted ? '🔇' : '🔊';
   };
-
   muteBtn.onclick = (e) => {
     e.stopPropagation();
     video.muted = !video.muted;
     muteBtn.textContent = video.muted ? '🔇' : '🔊';
   };
-
-  powerBtn.onclick = (e) => {
-    e.stopPropagation();
-    onPowerOff();
-  };
+  powerBtn.onclick = (e) => { e.stopPropagation(); onPowerOff(); };
 
   video.addEventListener('timeupdate', () => {
     if (Number.isFinite(video.duration) && video.duration > 0) {
@@ -169,17 +402,26 @@ function createTvRemoteUI(video, onPowerOff) {
   video.addEventListener('play', syncPlayBtn);
   video.addEventListener('pause', syncPlayBtn);
 
-  hud.append(rewindBtn, playPauseBtn, forwardBtn, seekBar, timeLabel, muteBtn, volBar, powerBtn);
+  hud.append(prevChBtn, chBadge, nextChBtn, sitBtn, gameBtn, ...mediaControls, powerBtn);
   document.body.appendChild(hud);
 
   return {
     show: () => { hud.style.display = 'flex'; syncPlayBtn(); },
     hide: () => { hud.style.display = 'none'; },
+    setMode: (channel) => {
+      chBadge.textContent = channel.name;
+      const isGame = channel.type === 'game';
+      mediaControls.forEach((el) => { el.style.display = isGame ? 'none' : ''; });
+      gameBtn.textContent = isGame ? '📺 Watch TV' : '🎮 Pac-Man';
+    },
+    setSeated: (seated) => {
+      sitBtn.textContent = seated ? '🧍 Stand Up' : '🛋️ Sit';
+    },
   };
 }
 
-// TV Stand & interactive Video TV on the solid north wall (z = -3.7125)
-function buildTvUnit(m, lm) {
+// TV Stand & interactive Video/Game TV on the solid north wall (z = -3.7125)
+function buildTvUnit(m, lm, roomGroup) {
   const unit = new THREE.Group();
   unit.name = 'TVUnit';
   unit.position.set(0.3, 0, -3.35);
@@ -190,11 +432,10 @@ function buildTvUnit(m, lm) {
   addMesh(unit, new THREE.CylinderGeometry(0.02, 0.015, 0.1, 10), m.gold, [-1.05, 0.05,  0.18]);
   addMesh(unit, new THREE.CylinderGeometry(0.02, 0.015, 0.1, 10), m.gold, [ 1.05, 0.05, -0.18]);
   addMesh(unit, new THREE.CylinderGeometry(0.02, 0.015, 0.1, 10), m.gold, [ 1.05, 0.05,  0.18]);
-  // Left cabinet door & handle
+
+  // Left & Right cabinet doors + handles
   addMesh(unit, new THREE.BoxGeometry(1.1, 0.35, 0.02), m.wood, [-0.6, 0.325, 0.25]);
   addMesh(unit, new THREE.BoxGeometry(0.14, 0.02, 0.03), m.gold, [-0.6, 0.35, 0.27]);
-
-  // Right cabinet door & handle
   addMesh(unit, new THREE.BoxGeometry(1.1, 0.35, 0.02), m.wood, [0.6, 0.325, 0.25]);
   addMesh(unit, new THREE.BoxGeometry(0.14, 0.02, 0.03), m.gold, [0.6, 0.35, 0.27]);
 
@@ -204,9 +445,9 @@ function buildTvUnit(m, lm) {
   addMesh(unit, new THREE.BoxGeometry(1.75, 1.0, 0.05), lm.darkWood, [0, 1.2, 0]);
 
   // Video Texture setup
+  let currentChannel = 0;
   const video = document.createElement('video');
-  video.src = TV_VIDEO_URL;
-  video.loop = true;
+  video.src = TV_CHANNELS[0].url;
   video.playsInline = true;
   video.crossOrigin = 'anonymous';
   video.volume = 0.8;
@@ -215,26 +456,154 @@ function buildTvUnit(m, lm) {
   videoTex.colorSpace = THREE.SRGBColorSpace;
   const screenVideoMat = new THREE.MeshBasicMaterial({ map: videoTex });
 
+  // Pac-Man Game setup
+  const pacMan = createTvPacManGame();
+
   const screen = addMesh(unit, new THREE.BoxGeometry(1.65, 0.9, 0.02), lm.screenOff, [0, 1.2, 0.03], { cast: false });
 
+  // Sofa Camera Animation State
   let tvOn = false;
+  let playingGame = false;
+  let isSeated = false;
+  let cameraMode = 'free'; // 'free' | 'toSofa' | 'seated' | 'returning'
+  const savedCamPos = new THREE.Vector3();
+  const savedTarget = new THREE.Vector3();
+  const sofaEyeWorld = new THREE.Vector3();
+  const tvLookWorld = new THREE.Vector3();
+  let lastFrameTime = performance.now();
+
+  const enterSofaView = () => {
+    const rig = window.__tvCameraRig;
+    if (!rig) return;
+    if (cameraMode === 'free') {
+      savedCamPos.copy(rig.camera.position);
+      savedTarget.copy(rig.controls.target);
+    }
+    roomGroup.updateMatrixWorld(true);
+    sofaEyeWorld.set(0.3, 1.18, -1.95).applyMatrix4(roomGroup.matrixWorld);
+    tvLookWorld.set(0.3, 1.2, -5.32).applyMatrix4(roomGroup.matrixWorld);
+    rig.controls.enabled = false;
+    cameraMode = 'toSofa';
+    isSeated = true;
+    remoteUI.setSeated(true);
+  };
+
+  const exitSofaView = () => {
+    const rig = window.__tvCameraRig;
+    isSeated = false;
+    remoteUI.setSeated(false);
+    if (!rig || cameraMode === 'free') return;
+    cameraMode = 'returning';
+  };
+
+  const toggleSeatView = () => {
+    if (!isSeated) enterSofaView();
+    else exitSofaView();
+  };
+
+  const applyChannel = (index) => {
+    currentChannel = (index + TV_CHANNELS.length) % TV_CHANNELS.length;
+    const ch = TV_CHANNELS[currentChannel];
+    remoteUI.setMode(ch);
+
+    if (ch.type === 'game') {
+      playingGame = true;
+      video.pause();
+      pacMan.reset();
+      screen.material = pacMan.material;
+      if (!isSeated) enterSofaView();
+    } else {
+      playingGame = false;
+      video.src = ch.url;
+      video.currentTime = 0;
+      screen.material = screenVideoMat;
+      if (tvOn) video.play();
+    }
+  };
+
+  const switchChannel = (delta) => applyChannel(currentChannel + delta);
+
+  const toggleGameMode = () => {
+    const gameIdx = TV_CHANNELS.findIndex((c) => c.type === 'game');
+    if (!playingGame) {
+      applyChannel(gameIdx);
+    } else {
+      applyChannel(0);
+    }
+  };
+
+  // Keyboard listener for Pac-Man + Esc to stand up anytime
+  window.addEventListener('keydown', (e) => {
+    if (!tvOn) return;
+    if (e.key === 'Escape' && isSeated) {
+      e.preventDefault();
+      exitSofaView();
+      return;
+    }
+    if (playingGame) {
+      pacMan.handleKeyDown(e);
+    }
+  });
+
+  // Dedicated animation loop for Pac-Man & smooth camera glide to/from the sofa
+  function tickTvAndCamera(now) {
+    requestAnimationFrame(tickTvAndCamera);
+    const dt = Math.min((now - lastFrameTime) / 1000, 0.1);
+    lastFrameTime = now;
+
+    if (tvOn && playingGame) {
+      pacMan.update(dt);
+    }
+
+    const rig = window.__tvCameraRig;
+    if (!rig || cameraMode === 'free') return;
+
+    if (cameraMode === 'toSofa' || cameraMode === 'seated') {
+      rig.camera.position.lerp(sofaEyeWorld, 0.08);
+      rig.controls.target.lerp(tvLookWorld, 0.12);
+      rig.camera.lookAt(rig.controls.target);
+      if (rig.camera.position.distanceTo(sofaEyeWorld) < 0.02) {
+        rig.camera.position.copy(sofaEyeWorld);
+        rig.controls.target.copy(tvLookWorld);
+        rig.camera.lookAt(tvLookWorld);
+        cameraMode = 'seated';
+      }
+    } else if (cameraMode === 'returning') {
+      rig.camera.position.lerp(savedCamPos, 0.08);
+      rig.controls.target.lerp(savedTarget, 0.12);
+      rig.camera.lookAt(rig.controls.target);
+      if (rig.camera.position.distanceTo(savedCamPos) < 0.08) {
+        rig.camera.position.copy(savedCamPos);
+        rig.controls.target.copy(savedTarget);
+        rig.controls.enabled = true;
+        cameraMode = 'free';
+      }
+    }
+  }
+  requestAnimationFrame(tickTvAndCamera);
+
+  video.addEventListener('ended', () => {
+    if (tvOn && !playingGame) switchChannel(1);
+  });
+
   const turnOffTv = () => {
     tvOn = false;
+    playingGame = false;
     video.pause();
     screen.material = lm.screenOff;
     remoteUI.hide();
+    exitSofaView();
   };
 
-  const remoteUI = createTvRemoteUI(video, turnOffTv);
+  const remoteUI = createTvRemoteUI(video, TV_CHANNELS, switchChannel, toggleSeatView, toggleGameMode, turnOffTv);
 
   makeInteractive(unit, {
     label: 'Smart TV (click to turn on / off)',
     onClick: () => {
       if (!tvOn) {
         tvOn = true;
-        screen.material = screenVideoMat;
-        video.play();
         remoteUI.show();
+        applyChannel(currentChannel);
       } else {
         turnOffTv();
       }
@@ -251,12 +620,11 @@ function buildSofa(m, lm) {
 
   // Base & gold legs
   addMesh(sofa, new THREE.BoxGeometry(2.5, 0.24, 0.9), lm.darkWood, [0, 0.22, 0]);
-  // Four gold sofa legs
   addMesh(sofa, new THREE.CylinderGeometry(0.025, 0.018, 0.1, 12), m.gold, [-1.15, 0.05, -0.36]);
   addMesh(sofa, new THREE.CylinderGeometry(0.025, 0.018, 0.1, 12), m.gold, [-1.15, 0.05,  0.36]);
   addMesh(sofa, new THREE.CylinderGeometry(0.025, 0.018, 0.1, 12), m.gold, [ 1.15, 0.05, -0.36]);
   addMesh(sofa, new THREE.CylinderGeometry(0.025, 0.018, 0.1, 12), m.gold, [ 1.15, 0.05,  0.36]);
-  // Seat cushions (3), backrest & armrests
+
   // Three seat cushions (left, center, right)
   addMesh(sofa, new THREE.BoxGeometry(0.74, 0.16, 0.82), lm.upholstery, [-0.76, 0.42, 0.02]);
   addMesh(sofa, new THREE.BoxGeometry(0.74, 0.16, 0.82), lm.upholstery, [ 0, 0.42, 0.02]);
@@ -268,6 +636,7 @@ function buildSofa(m, lm) {
   // Left and right armrests
   addMesh(sofa, new THREE.BoxGeometry(0.18, 0.42, 0.9), lm.upholstery, [-1.18, 0.55, 0]);
   addMesh(sofa, new THREE.BoxGeometry(0.18, 0.42, 0.9), lm.upholstery, [ 1.18, 0.55, 0]);
+
   // Accent throw pillows
   const leftPillow = addMesh(sofa, new THREE.BoxGeometry(0.34, 0.32, 0.12), lm.cushion, [-0.92, 0.62, 0.16]);
   leftPillow.rotation.y = -0.50;
@@ -291,7 +660,7 @@ function buildArmchair(m, lm, x, z, rotY) {
   addMesh(chair, new THREE.CylinderGeometry(0.02, 0.015, 0.1, 10), m.gold, [ 0.35, 0.05, -0.33]);
   addMesh(chair, new THREE.CylinderGeometry(0.02, 0.015, 0.1, 10), m.gold, [ 0.35, 0.05,  0.33]);
 
-  // Seat cushion & backrest (flipped so rotY = 0 faces +Z)
+  // Seat cushion & backrest
   addMesh(chair, new THREE.BoxGeometry(0.68, 0.15, 0.74), lm.upholstery, [0, 0.395, -0.02]);
   addMesh(chair, new THREE.BoxGeometry(0.68, 0.48, 0.18), lm.upholstery, [0, 0.56, -0.32]);
 
@@ -412,10 +781,10 @@ export function createLivingRoom(room) {
   const rug = addMesh(group, new THREE.PlaneGeometry(3.8, 3.2), m.rug, [0.1, 0.006, -1.65], { cast: false });
   rug.rotation.x = -Math.PI / 2;
 
-  group.add(buildTvUnit(m, lm));
+  group.add(buildTvUnit(m, lm, group));
   group.add(buildSofa(m, lm));
-  group.add(buildArmchair(m, lm, -1.65, -1.75, Math.PI / 2));
-  group.add(buildArmchair(m, lm, 2.05, -1.75, -Math.PI / 2));
+  group.add(buildArmchair(m, lm, -1.65, -1.75, -Math.PI / 2));
+  group.add(buildArmchair(m, lm, 2.05, -1.75, Math.PI / 2));
   group.add(buildCoffeeTable(m, lm));
   group.add(buildBookshelf(m, lm));
   group.add(buildPlant(lm));
