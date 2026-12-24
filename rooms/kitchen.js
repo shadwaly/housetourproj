@@ -4,7 +4,6 @@ import { createRoomGroup, addMesh } from './roomBase.js';
 import { getMaterials } from '../js/materials.js';
 import { makeInteractive } from '../js/interaction.js';
 
-
 // =====================================================
 // CABINET DOOR
 // =====================================================
@@ -30,7 +29,6 @@ function createCabinetDoor(m, { x, y, z, width, height, handleY, label }) {
   return door;
 }
 
-
 // =====================================================
 // MAIN CEILING LIGHT
 // =====================================================
@@ -54,7 +52,6 @@ function buildMainLight(m) {
 
   return { group: g, light, bulb };
 }
-
 
 // =====================================================
 // KITCHEN ISLAND
@@ -84,7 +81,6 @@ function buildIsland(m) {
   return g;
 }
 
-
 // =====================================================
 // STOOLS
 // =====================================================
@@ -110,7 +106,6 @@ function buildStools(m) {
 
   return g;
 }
-
 
 // =====================================================
 // LOWER CABINETS
@@ -143,7 +138,6 @@ function buildLowerCabinets(m) {
   return g;
 }
 
-
 // =====================================================
 // UPPER CABINETS
 // =====================================================
@@ -168,7 +162,6 @@ function buildUpperCabinets(m) {
   return g;
 }
 
-
 // =====================================================
 // EXTRACTOR HOOD
 // =====================================================
@@ -187,7 +180,6 @@ function buildHood(m) {
 
   return g;
 }
-
 
 // =====================================================
 // SINK
@@ -208,7 +200,6 @@ function buildSink(m) {
 
   return g;
 }
-
 
 // =====================================================
 // FAUCET
@@ -268,7 +259,6 @@ function buildFaucet(m) {
   return { group: g, update };
 }
 
-
 // =====================================================
 // OVEN
 // =====================================================
@@ -305,7 +295,6 @@ function buildOven(m) {
   return g;
 }
 
-
 // =====================================================
 // STOVE
 // =====================================================
@@ -330,7 +319,6 @@ function buildStove(m) {
   return g;
 }
 
-
 // =====================================================
 // INTERACTIVE COFFEE MACHINE
 // =====================================================
@@ -338,7 +326,6 @@ function buildStove(m) {
 function buildCoffeeMachine(m) {
   const g = new THREE.Group();
 
-  // Position on the right side of the stove
   g.position.set(1.35, 0, -3.39);
 
   // Main body
@@ -346,7 +333,6 @@ function buildCoffeeMachine(m) {
 
   // Silver front
   addMesh(g, new THREE.BoxGeometry(0.59, 0.39, 0.025), m.mirror, [0, 1.34, 0.221]);
-
   addMesh(g, new THREE.BoxGeometry(0.58, 0.018, 0.012), m.gold, [0, 1.105, 0.24]);
 
   // Bean container
@@ -407,7 +393,6 @@ function buildCoffeeMachine(m) {
 
   addMesh(g, new THREE.BoxGeometry(0.30, 0.13, 0.025), displayMaterial, [0, 1.51, 0.24]);
 
-  // Display indicator
   const displayLightMaterial = new THREE.MeshStandardMaterial({
     color: 0x65e6b4,
     emissive: 0x27d99a,
@@ -416,7 +401,7 @@ function buildCoffeeMachine(m) {
 
   addMesh(g, new THREE.CircleGeometry(0.025, 16), displayLightMaterial, [-0.10, 1.51, 0.256]);
 
-  // Three drink options
+  // Drink options
   const drinks = [
     { name: 'Espresso', coffee: 0x3b180b, amount: 0.35, foam: 0, duration: 3 },
     { name: 'Cappuccino', coffee: 0x6b351b, amount: 0.65, foam: 0.035, duration: 5 },
@@ -425,6 +410,8 @@ function buildCoffeeMachine(m) {
 
   let selectedDrink = 0;
   let isBrewing = false;
+  let isReady = false;
+  let isDrinking = false;
   let brewStartTime = null;
   let brewProgress = 0;
 
@@ -448,14 +435,13 @@ function buildCoffeeMachine(m) {
     );
 
     button.rotation.x = Math.PI / 2;
-
     buttonGroup.position.set(-0.18 + i * 0.18, 1.17, 0.255);
 
     makeInteractive(buttonGroup, {
       label: `${drink.name} - SELECT`,
 
       onClick: () => {
-        if (isBrewing) return;
+        if (isBrewing || isReady || isDrinking) return;
 
         selectedDrink = i;
 
@@ -473,7 +459,6 @@ function buildCoffeeMachine(m) {
 
   // Coffee outlet
   addMesh(g, new THREE.BoxGeometry(0.13, 0.10, 0.08), m.plinth, [0, 1.08, 0.29]);
-
   addMesh(g, new THREE.CylinderGeometry(0.025, 0.018, 0.10, 16), m.gold, [0, 1.005, 0.32]);
 
   // Drip tray
@@ -483,7 +468,12 @@ function buildCoffeeMachine(m) {
     addMesh(g, new THREE.BoxGeometry(0.012, 0.006, 0.14), m.plinth, [-0.16 + i * 0.08, 0.996, 0.36]);
   }
 
-  // Cup
+  // ---------------------------------------------------
+  // CUP GROUP
+  // All cup parts move together during the drinking animation.
+  // ---------------------------------------------------
+
+  const cupGroup = new THREE.Group();
   const cupZ = 0.49;
 
   const cupMaterial = new THREE.MeshStandardMaterial({
@@ -491,10 +481,27 @@ function buildCoffeeMachine(m) {
     roughness: 0.25,
   });
 
-  addMesh(g, new THREE.CylinderGeometry(0.105, 0.085, 0.20, 32, 1, true), cupMaterial, [0, 1.075, cupZ]);
-  addMesh(g, new THREE.CylinderGeometry(0.085, 0.085, 0.025, 24), cupMaterial, [0, 0.975, cupZ]);
+  addMesh(
+    cupGroup,
+    new THREE.CylinderGeometry(0.105, 0.085, 0.20, 32, 1, true),
+    cupMaterial,
+    [0, 1.075, 0]
+  );
 
-  const handle = addMesh(g, new THREE.TorusGeometry(0.065, 0.012, 8, 20), cupMaterial, [0.115, 1.08, cupZ]);
+  addMesh(
+    cupGroup,
+    new THREE.CylinderGeometry(0.085, 0.085, 0.025, 24),
+    cupMaterial,
+    [0, 0.975, 0]
+  );
+
+  const handle = addMesh(
+    cupGroup,
+    new THREE.TorusGeometry(0.065, 0.012, 8, 20),
+    cupMaterial,
+    [0.115, 1.08, 0]
+  );
+
   handle.rotation.y = Math.PI / 2;
 
   // Coffee
@@ -504,43 +511,68 @@ function buildCoffeeMachine(m) {
   });
 
   const coffee = addMesh(
-    g,
+    cupGroup,
     new THREE.CylinderGeometry(0.078, 0.078, 0.13, 24),
     coffeeMaterial,
-    [0, 0.995, cupZ]
+    [0, 0.995, 0]
   );
 
   coffee.scale.y = 0.01;
 
-  // Milk layer
+  // Milk
   const milkMaterial = new THREE.MeshStandardMaterial({
     color: 0xf5e5c8,
     roughness: 0.4,
   });
 
   const milk = addMesh(
-    g,
+    cupGroup,
     new THREE.CylinderGeometry(0.078, 0.078, 0.025, 24),
     milkMaterial,
-    [0, 1.05, cupZ]
+    [0, 1.05, 0]
   );
 
   milk.visible = false;
 
-  // Foam layer
+  // Foam
   const foamMaterial = new THREE.MeshStandardMaterial({
     color: 0xfff3dc,
     roughness: 0.65,
   });
 
   const foam = addMesh(
-    g,
+    cupGroup,
     new THREE.SphereGeometry(0.078, 24, 16),
     foamMaterial,
-    [0, 1.14, cupZ]
+    [0, 1.14, 0]
   );
 
   foam.scale.y = 0.01;
+
+  // Position the entire cup on the drip tray.
+  cupGroup.position.set(0, 0, cupZ);
+  g.add(cupGroup);
+
+  // Steam particles
+  const steamMaterial = new THREE.MeshBasicMaterial({
+    color: 0xffffff,
+    transparent: true,
+    opacity: 0.35,
+  });
+
+  const steamParticles = [];
+
+  for (let i = 0; i < 3; i++) {
+    const steam = addMesh(
+      g,
+      new THREE.SphereGeometry(0.025, 12, 12),
+      steamMaterial,
+      [0, 1.22, cupZ]
+    );
+
+    steam.visible = false;
+    steamParticles.push(steam);
+  }
 
   // Coffee stream
   const coffeeStream = addMesh(
@@ -567,27 +599,6 @@ function buildCoffeeMachine(m) {
     drops.push(drop);
   }
 
-  // Steam
-  const steamMaterial = new THREE.MeshBasicMaterial({
-    color: 0xffffff,
-    transparent: true,
-    opacity: 0.35,
-  });
-
-  const steamParticles = [];
-
-  for (let i = 0; i < 3; i++) {
-    const steam = addMesh(
-      g,
-      new THREE.SphereGeometry(0.025, 12, 12),
-      steamMaterial,
-      [0, 1.22, cupZ]
-    );
-
-    steam.visible = false;
-    steamParticles.push(steam);
-  }
-
   // Status light
   const statusMaterial = new THREE.MeshStandardMaterial({
     color: 0x33cc66,
@@ -597,13 +608,15 @@ function buildCoffeeMachine(m) {
 
   addMesh(g, new THREE.SphereGeometry(0.025, 16, 16), statusMaterial, [0.24, 1.51, 0.255]);
 
-  // Reset cup
+  // Reset cup contents
   function resetCup() {
     coffee.scale.y = 0.01;
     coffee.position.y = 0.995;
     coffee.material.color.set(drinks[selectedDrink].coffee);
 
     milk.visible = false;
+    milk.position.y = 1.05;
+
     foam.visible = false;
     foam.scale.y = 0.01;
 
@@ -614,12 +627,63 @@ function buildCoffeeMachine(m) {
     });
   }
 
-  // Main machine interaction
+  // ---------------------------------------------------
+  // CUP INTERACTION
+  // ---------------------------------------------------
+
+  makeInteractive(cupGroup, {
+    label: 'Coffee Cup - NOT READY',
+
+    onClick: () => {
+      if (!isReady || isBrewing || isDrinking) return;
+
+      isDrinking = true;
+
+      g.userData.label = 'DRINKING COFFEE...';
+
+      window.dispatchEvent(
+        new CustomEvent('coffee:drink', {
+          detail: {
+            cup: cupGroup,
+
+            // Called after the drinking animation finishes.
+            onComplete: () => {
+              isDrinking = false;
+              isReady = false;
+
+              resetCup();
+
+              g.userData.label = 'COFFEE FINISHED - SELECT A DRINK';
+
+              cupGroup.userData.label = 'Coffee Cup - EMPTY';
+
+              statusMaterial.color.set(0x33cc66);
+              statusMaterial.emissive.set(0x22cc55);
+            },
+
+            // Called if drinking cannot start, for example outside first-person mode.
+            onCancel: () => {
+              isDrinking = false;
+
+              g.userData.label = `${drinks[selectedDrink].name} READY - CLICK THE CUP IN FIRST-PERSON MODE`;
+
+              cupGroup.userData.label = 'Coffee Cup - READY TO DRINK';
+            },
+          },
+        })
+      );
+    },
+  });
+
+  // ---------------------------------------------------
+  // MACHINE INTERACTION
+  // ---------------------------------------------------
+
   makeInteractive(g, {
     label: 'Coffee Machine - ESPRESSO SELECTED',
 
     onClick: (object) => {
-      if (isBrewing) return;
+      if (isBrewing || isReady || isDrinking) return;
 
       isBrewing = true;
       brewStartTime = null;
@@ -628,16 +692,23 @@ function buildCoffeeMachine(m) {
       resetCup();
 
       coffeeStream.visible = true;
-      drops.forEach((drop) => { drop.visible = true; });
+      drops.forEach((drop) => {
+        drop.visible = true;
+      });
 
       statusMaterial.color.set(0xffaa22);
       statusMaterial.emissive.set(0xff8800);
+
+      cupGroup.userData.label = 'Coffee Cup - BREWING';
 
       object.userData.label = `BREWING ${drinks[selectedDrink].name.toUpperCase()}...`;
     },
   });
 
-  // Animation
+  // ---------------------------------------------------
+  // ANIMATION
+  // ---------------------------------------------------
+
   const update = (time) => {
     if (!isBrewing) return;
 
@@ -649,7 +720,7 @@ function buildCoffeeMachine(m) {
 
     brewProgress = Math.min((time - brewStartTime) / drink.duration, 1);
 
-    // Fill cup
+    // Fill coffee
     const fillAmount = Math.max(0.01, brewProgress * drink.amount);
 
     coffee.scale.y = fillAmount;
@@ -673,7 +744,7 @@ function buildCoffeeMachine(m) {
       drop.position.y = 0.98 - progress;
     });
 
-    // Steam
+    // Steam animation
     steamParticles.forEach((steam, i) => {
       steam.visible = true;
 
@@ -685,23 +756,28 @@ function buildCoffeeMachine(m) {
       steam.scale.setScalar(0.7 + progress * 0.7);
     });
 
-    // Finished
+    // Brewing finished
     if (brewProgress >= 1) {
       isBrewing = false;
+      isReady = true;
 
       coffeeStream.visible = false;
-      drops.forEach((drop) => { drop.visible = false; });
+
+      drops.forEach((drop) => {
+        drop.visible = false;
+      });
 
       statusMaterial.color.set(0x33cc66);
       statusMaterial.emissive.set(0x22cc55);
 
-      g.userData.label = `${drink.name} READY - SELECT ANOTHER DRINK`;
+      g.userData.label = `${drink.name} READY - CLICK THE CUP TO DRINK`;
+
+      cupGroup.userData.label = 'Coffee Cup - READY TO DRINK';
     }
   };
 
   return { group: g, update };
 }
-
 
 // =====================================================
 // REFRIGERATOR
@@ -721,7 +797,6 @@ function buildFridge(m) {
 
   return g;
 }
-
 
 // =====================================================
 // PENDANT LIGHTS
@@ -768,7 +843,6 @@ function buildPendants(m) {
   return result;
 }
 
-
 // =====================================================
 // WALL SWITCH
 // =====================================================
@@ -804,7 +878,6 @@ function buildSwitch(m, mainLight) {
 
   return sw;
 }
-
 
 // =====================================================
 // MAIN KITCHEN FUNCTION

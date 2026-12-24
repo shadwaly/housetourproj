@@ -31,7 +31,6 @@ renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 
 document.body.appendChild(renderer.domElement);
@@ -64,6 +63,149 @@ const interaction = createInteraction({
 });
 
 // ==================================================
+// COFFEE COUNTER
+// ==================================================
+
+const coffeeCounter = document.getElementById('coffee-counter');
+const coffeeCountElement = document.getElementById('coffee-count');
+
+let coffeesDrunk = 0;
+
+// ==================================================
+// FIRST-PERSON DRINKING ANIMATION
+// ==================================================
+
+let activeCoffeeDrink = null;
+
+const drinkDuration = 1.8;
+
+const originalCameraQuaternion = new THREE.Quaternion();
+const cameraTargetPosition = new THREE.Vector3();
+const cameraTargetQuaternion = new THREE.Quaternion();
+const cameraWorldPosition = new THREE.Vector3();
+const cameraWorldQuaternion = new THREE.Quaternion();
+
+window.addEventListener('coffee:drink', (event) => {
+  const { cup, onComplete, onCancel } = event.detail;
+
+  // Drinking is available only in first-person mode.
+  if (!controls.isFirstPerson) {
+    onCancel?.();
+    return;
+  }
+
+  // Prevent starting another drinking animation.
+  if (activeCoffeeDrink) {
+    onCancel?.();
+    return;
+  }
+
+  coffeeCounter.style.display = 'flex';
+
+  const parent = cup.parent;
+
+  if (!parent) {
+    onCancel?.();
+    return;
+  }
+
+  // Save the original cup position and rotation.
+  const startPosition = cup.position.clone();
+  const startQuaternion = cup.quaternion.clone();
+
+  // Get the camera's world position and rotation.
+  camera.updateMatrixWorld(true);
+  parent.updateMatrixWorld(true);
+
+  camera.getWorldPosition(cameraWorldPosition);
+  camera.getWorldQuaternion(cameraWorldQuaternion);
+
+  // Position the cup in front of the visitor's face.
+  // Camera-local coordinates: slightly right, slightly down, in front.
+  cameraTargetPosition.set(0.20, -0.20, -0.48);
+  cameraTargetPosition.applyMatrix4(camera.matrixWorld);
+
+  // Convert target world position into the cup parent's local coordinates.
+  parent.worldToLocal(cameraTargetPosition);
+
+  // Match the cup's rotation to the camera's orientation.
+  const parentWorldQuaternion = new THREE.Quaternion();
+  parent.getWorldQuaternion(parentWorldQuaternion);
+
+  cameraTargetQuaternion
+    .copy(parentWorldQuaternion)
+    .invert()
+    .multiply(cameraWorldQuaternion);
+
+  activeCoffeeDrink = {
+    cup,
+    parent,
+    startPosition,
+    startQuaternion,
+    targetPosition: cameraTargetPosition.clone(),
+    targetQuaternion: cameraTargetQuaternion.clone(),
+    startTime: clock.getElapsedTime(),
+    onComplete
+  };
+});
+
+// ==================================================
+// UPDATE DRINKING ANIMATION
+// ==================================================
+
+function updateCoffeeDrink(elapsed) {
+  if (!activeCoffeeDrink) return;
+
+  const drink = activeCoffeeDrink;
+
+  const progress = Math.min(
+    (elapsed - drink.startTime) / drinkDuration,
+    1
+  );
+
+  // Smooth ease-in/ease-out.
+  const smoothProgress =
+    progress * progress * (3 - 2 * progress);
+
+  // Move the cup towards the visitor's face.
+  drink.cup.position.lerpVectors(
+    drink.startPosition,
+    drink.targetPosition,
+    smoothProgress
+  );
+
+  // Rotate the cup slightly as if the visitor tilts it.
+  const tiltedQuaternion = drink.targetQuaternion.clone();
+
+  const tilt = new THREE.Quaternion().setFromAxisAngle(
+    new THREE.Vector3(1, 0, 0),
+    -0.22
+  );
+
+  tiltedQuaternion.multiply(tilt);
+
+  drink.cup.quaternion.slerpQuaternions(
+    drink.startQuaternion,
+    tiltedQuaternion,
+    smoothProgress
+  );
+
+  // Finish drinking.
+  if (progress >= 1) {
+    drink.cup.position.copy(drink.startPosition);
+    drink.cup.quaternion.copy(drink.startQuaternion);
+
+    activeCoffeeDrink = null;
+
+    coffeesDrunk++;
+
+    coffeeCountElement.textContent = coffeesDrunk;
+
+    drink.onComplete?.();
+  }
+}
+
+// ==================================================
 // SMOOTH ROOM NAVIGATION
 // ==================================================
 
@@ -86,24 +228,20 @@ function focusRoom(roomId) {
 
   if (!room) return;
 
-  // Current camera direction relative to its target.
   const direction = new THREE.Vector3()
     .subVectors(camera.position, controls.target)
     .normalize();
 
-  // New viewing target: center of selected room.
   const newTarget = new THREE.Vector3(
     room.center.x,
     focusHeight,
     room.center.z
   );
 
-  // New camera position, keeping the current viewing angle.
   const newCameraPosition = newTarget.clone().add(
     direction.multiplyScalar(focusDistance)
   );
 
-  // Save starting and ending positions.
   cameraTransition = {
     startCamera: camera.position.clone(),
     startTarget: controls.target.clone(),
@@ -112,15 +250,12 @@ function focusRoom(roomId) {
     startTime: clock.getElapsedTime()
   };
 
-  // Prevent mouse movement from interrupting the transition.
   controls.enabled = false;
 }
 
-// Number keys select rooms.
 window.addEventListener('keydown', (event) => {
   if (event.repeat) return;
 
-  // Don't intercept keys while typing.
   const tag = event.target?.tagName?.toLowerCase();
 
   if (
@@ -144,7 +279,6 @@ window.addEventListener('keydown', (event) => {
 
 window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
-
   camera.updateProjectionMatrix();
 
   renderer.setSize(
@@ -158,7 +292,6 @@ window.addEventListener('resize', () => {
 // ==================================================
 
 const clock = new THREE.Clock();
-
 
 function animate() {
   requestAnimationFrame(animate);
@@ -174,7 +307,6 @@ function animate() {
       1
     );
 
-    // Smooth ease-in/ease-out.
     const smoothProgress =
       progress * progress * (3 - 2 * progress);
 
@@ -196,13 +328,16 @@ function animate() {
     }
   }
 
-  // Update Orbit or First-Person controls.
+  // Update controls.
   controls.update(delta);
 
-  // Update house and room animations.
+  // Update room animations.
   house.userData.update?.(elapsed);
 
-  // Update clickable object hover effects.
+  // Update the cup drinking animation.
+  updateCoffeeDrink(elapsed);
+
+  // Update hover effects.
   interaction.update();
 
   renderer.render(scene, camera);
