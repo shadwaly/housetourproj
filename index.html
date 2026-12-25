@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -5,6 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Luxury Interactive House Tour</title>
   <link rel="stylesheet" href="/style.css" />
+
   <style>
     #fp-btn {
       pointer-events: auto;
@@ -19,10 +21,12 @@
       cursor: pointer;
       transition: background 0.2s, transform 0.15s;
     }
+
     #fp-btn:hover {
       background: #3b2314;
       transform: translateY(-1px);
     }
+
     #crosshair {
       display: none;
       position: fixed;
@@ -36,20 +40,92 @@
       text-shadow: 0 0 4px rgba(0, 0, 0, 0.8);
       z-index: 20;
     }
+
+    /* Coffee counter - hidden initially */
+    #coffee-counter {
+      display: none;
+      position: fixed;
+      top: 20px;
+      right: 20px;
+      z-index: 30;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 18px;
+      background: rgba(35, 30, 26, 0.92);
+      border: 1.5px solid #c9a24b;
+      border-radius: 10px;
+      color: #f3ead8;
+      font-family: Arial, sans-serif;
+      box-shadow: 0 4px 15px rgba(0, 0, 0, 0.25);
+      pointer-events: none;
+    }
+
+    #coffee-counter .coffee-icon {
+      font-size: 27px;
+    }
+
+    #coffee-counter .counter-info {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    #coffee-count {
+      color: #e4c17a;
+      font-size: 23px;
+      font-weight: bold;
+    }
+
+    #coffee-counter small {
+      color: #d4c5a9;
+      font-size: 10px;
+      letter-spacing: 1px;
+    }
+
+    #drink-message {
+      display: none;
+      position: fixed;
+      bottom: 35px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 30;
+      padding: 12px 22px;
+      border-radius: 8px;
+      background: rgba(35, 30, 26, 0.92);
+      color: #f3ead8;
+      border: 1px solid #c9a24b;
+      font-family: Arial, sans-serif;
+      pointer-events: none;
+    }
   </style>
 </head>
+
 <body>
-  <!-- Title card -->
   <div id="hud">
     <div id="tooltip"></div>
     <h1>Luxury House Tour</h1>
-    <p id="controls-hint">Drag to rotate &middot; Right-click to pan &middot; Scroll to zoom</p>
+
+    <p id="controls-hint">
+      Drag to rotate · Right-click to pan · Scroll to zoom
+    </p>
+
     <button id="fp-btn">Walk Inside (First-Person)</button>
   </div>
 
+  <!-- Coffee counter -->
+  <div id="coffee-counter">
+    <span class="coffee-icon">☕</span>
+
+    <div class="counter-info">
+      <span id="coffee-count">0</span>
+      <small>COFFEES DRUNK</small>
+    </div>
+  </div>
+
+  <div id="drink-message"></div>
+
   <div id="crosshair">+</div>
 
-  <!-- main.js creates the <canvas> and appends it to <body> -->
   <script type="module" src="/main.js"></script>
 </body>
 </html>
