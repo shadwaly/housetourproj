@@ -1,6 +1,7 @@
 
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { createPlayerCharacter } from './js/playerCharacter.js';
 import { createControls } from './js/controls.js';
 import { setupLighting } from './js/lighting.js';
 import { createHouse } from './js/house.js';
@@ -47,7 +48,20 @@ scene.environmentIntensity = 0.5;
 
 // ---- Controls ----
 
-const controls = createControls(camera, renderer.domElement);
+// ---- Player Character ----
+
+const playerCharacter = createPlayerCharacter();
+
+scene.add(playerCharacter.group);
+playerCharacter.group.visible = false;
+
+// ---- Controls ----
+
+const controls = createControls(
+  camera,
+  renderer.domElement,
+  playerCharacter
+);
 
 window.__tvCameraRig = { camera, controls }; //KTRO
 
@@ -129,7 +143,7 @@ const house = createHouse();
 scene.add(house);
 
 // Enable first-person collision with walls and doors.
-controls.setCollisionRoot(house.userData.collisionRoot);
+controls.setCollisionRoot(house);
 
 // ---- Interactions ----
 const interaction = createInteraction({
