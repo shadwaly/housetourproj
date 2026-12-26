@@ -783,8 +783,8 @@ export function createLivingRoom(room) {
 
   group.add(buildTvUnit(m, lm, group));
   group.add(buildSofa(m, lm));
-  group.add(buildArmchair(m, lm, -1.65, -1.75, -Math.PI / 2));
-  group.add(buildArmchair(m, lm, 2.05, -1.75, Math.PI / 2));
+  group.add(buildArmchair(m, lm, 2.05, -1.75, -Math.PI / 2));
+  group.add(buildArmchair(m, lm, -1.65, -1.75, Math.PI / 2));
   group.add(buildCoffeeTable(m, lm));
   group.add(buildBookshelf(m, lm));
   group.add(buildPlant(lm));
