@@ -103,7 +103,7 @@
 <body>
   <div id="hud">
     <div id="tooltip"></div>
-    <h1>Luxury House Tour</h1>
+    <h1 style="display: none;">Luxury House Tour</h1>
 
     <p id="controls-hint">
       Drag to rotate · Right-click to pan · Scroll to zoom
@@ -127,5 +127,25 @@
   <div id="crosshair">+</div>
 
   <script type="module" src="/main.js"></script>
+  <!-- Roof Toggle Button -->
+
+<button id="roof-toggle" type="button"
+  style="
+    position: fixed;
+    bottom: 25px;
+    left: 25px;
+    z-index: 1000;
+    padding: 12px 22px;
+    background: #30261e;
+    color: #f3ead8;
+    border: 2px solid #c9ad85;
+    border-radius: 8px;
+    font-family: Georgia, serif;
+    font-size: 17px;
+    cursor: pointer;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+  ">
+  Hide Roof
+</button>
 </body>
 </html>
