@@ -65,16 +65,16 @@ function buildNightstand(m, bm, x, index) {
   const shadeMat = bm.lampShade.clone();
   addMesh(ns, new THREE.CylinderGeometry(0.07, 0.09, 0.04, 16), m.gold, [0, 0.61, 0]);
   addMesh(ns, new THREE.CylinderGeometry(0.015, 0.015, 0.2, 12), m.gold, [0, 0.72, 0]);
-  addMesh(ns, new THREE.CylinderGeometry(0.11, 0.16, 0.22, 20), shadeMat, [0, 0.88, 0], { cast: false });
-
-  let lampOn = true;
-  makeInteractive(ns, {
-    label: `Bedside lamp ${index} (click to toggle)`,
-    onClick: () => {
-      lampOn = !lampOn;
-      shadeMat.emissiveIntensity = lampOn ? 1.2 : 0;
-    },
-  });
+  const shadeMesh = addMesh(ns, new THREE.CylinderGeometry(0.11, 0.16, 0.22, 20), shadeMat, [0, 0.88, 0], { cast: false });
+let lampOn = true;
+makeInteractive(ns, {
+  label: `Bedside lamp ${index} (click to toggle)`,
+  onClick: () => {
+    lampOn = !lampOn;
+    shadeMesh.material.emissiveIntensity = lampOn ? 1.2 : 0;
+    shadeMesh.material.color.setHex(lampOn ? 0xfff3dc : 0x333333);
+  },
+});
   return ns;
 }
 
